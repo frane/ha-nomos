@@ -21,9 +21,13 @@ Die Preise werden alle 15 Minuten geholt und wechseln genau zu Beginn jedes Inte
 
 ## Installation
 
-1. In Home Assistant: **HACS** → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/frane/ha-nomos`, Typ **Integration**. Oder über den Button oben.
-2. **Nomos Energy** suchen → **Herunterladen**.
-3. Home Assistant neu starten.
+1. In Home Assistant: **HACS** → **Nomos Energy** suchen → **Herunterladen**. Oder über den Button oben.
+2. Home Assistant neu starten.
+
+<details><summary>In HACS nicht gefunden?</summary>
+
+Als benutzerdefiniertes Repository hinzufügen: **HACS** → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/frane/ha-nomos`, Typ **Integration**. Dann weiter mit Schritt 1.
+</details>
 
 <details><summary>Ohne HACS</summary>
 

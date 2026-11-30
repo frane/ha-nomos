@@ -21,9 +21,13 @@ Prices update every 15 minutes and switch exactly at the start of each interval.
 
 ## Installation
 
-1. In Home Assistant: **HACS** → ⋮ → **Custom repositories** → `https://github.com/frane/ha-nomos`, type **Integration**. Or use the button above.
-2. Search **Nomos Energy** → **Download**.
-3. Restart Home Assistant.
+1. In Home Assistant: **HACS** → search **Nomos Energy** → **Download**. Or use the button above.
+2. Restart Home Assistant.
+
+<details><summary>Not found in HACS?</summary>
+
+Add it as a custom repository: **HACS** → ⋮ → **Custom repositories** → `https://github.com/frane/ha-nomos`, type **Integration**. Then continue with step 1.
+</details>
 
 <details><summary>Without HACS</summary>
 
