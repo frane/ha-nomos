@@ -93,6 +93,15 @@
       },
       "price_paid_last_month": {
         "default": "mdi:scale-balance"
+      },
+      "invoice_forecast": {
+        "default": "mdi:file-chart-outline"
+      },
+      "fixed_costs": {
+        "default": "mdi:cash-lock"
+      },
+      "base_fee": {
+        "default": "mdi:cash-lock"
       }
     },
     "binary_sensor": {

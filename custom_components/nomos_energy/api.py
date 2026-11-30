@@ -149,6 +149,10 @@ class NomosClient:
     async def grid_fee_reductions(self, subscription_id: str) -> list[dict[str, Any]]:
         return await self._list("/grid-fee-reductions", {"filter[subscription][eq]": subscription_id})
 
+    async def plan(self, plan_id: str) -> dict[str, Any]:
+        """The tariff: name and monthly base fee of the supplier (EUR incl. VAT)."""
+        return await self._request("GET", f"/plans/{plan_id}")
+
     async def meter_readings(self, subscription_id: str) -> list[dict[str, Any]]:
         return await self._list("/meter-readings", {"filter[subscription][eq]": subscription_id})
 

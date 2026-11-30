@@ -155,7 +155,7 @@ class FakeNomos:
              "total": 160.2},
             {**base, "id": "inv_2", "invoice_number": "A-002", "month": 10, "year": 2026, "period_number": 2,
              "period_start": "2026-09-30T22:00:00Z", "period_end": "2026-10-31T23:00:00Z", "usage": 610,
-             "total": 218.4, "status": "open"},
+             "total": 325.08, "status": "open"},
         ]})
 
     async def grid_fee_reductions(self, request: web.Request) -> web.Response:
@@ -168,6 +168,12 @@ class FakeNomos:
              "type": "enwg-14a-module-1", "status": "ordered", "valid_from": "2026-11-20T00:00:00Z",
              "valid_until": None, "created_at": "2026-11-20T10:00:00Z", "updated_at": "2026-11-20T10:00:00Z"},
         ]})
+
+    async def plan(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        return web.json_response({"object": "plan", "id": request.match_info["id"], "name": "thermondo dynamic",
+                                  "slug": "thermondo", "description": "", "price": 10.99, "currency": "EUR",
+                                  "created_at": "2025-01-01T00:00:00Z", "type": "consumption", "status": "active"})
 
     async def meter_readings(self, request: web.Request) -> web.Response:
         self._check_bearer(request)
@@ -262,6 +268,7 @@ async def nomos(hass, socket_enabled, monkeypatch):
     app.router.add_post("/meter-readings", fake.add_reading)
     app.router.add_get("/meter-readings", fake.meter_readings)
     app.router.add_get("/meter-orders", fake.meter_orders)
+    app.router.add_get("/plans/{id}", fake.plan)
     app.router.add_get("/assets", fake.list_assets)
     app.router.add_get("/assets/{id}/schedule", fake.schedule)
     app.router.add_get("/asset-snapshots", fake.snapshots)

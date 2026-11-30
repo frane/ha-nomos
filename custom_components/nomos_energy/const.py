@@ -12,6 +12,8 @@ API_BASE = "https://api.nomos.energy"
 API_VERSION = "2026-09-08.gauss"
 
 CONF_SUBSCRIPTION = "subscription"
+# Monthly fixed costs beyond the kWh price (base fees); empty: taken from the last invoice
+CONF_FIXED_COSTS = "fixed_costs"
 
 PRICE_INTERVAL = timedelta(minutes=15)
 # Consumption, invoices and §14a change at most daily.

@@ -22,6 +22,9 @@ Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., f�
 | **Verbrauch diesen / letzten Monat** | kWh pro Kalendermonat aus den übernommenen Zählerdaten, bis Ende gestern (nur Smart Meter) |
 | **Kosten diesen / letzten Monat** | Was dieser Verbrauch zu deinem kWh-Preis gekostet hat, ohne monatliche Grundgebühr (nur Smart Meter) |
 | **Bezahlter Durchschnittspreis diesen / letzten Monat** | Kosten geteilt durch Verbrauch: was eine kWh dich im Schnitt gekostet hat, gewichtet danach, wann du sie verbraucht hast |
+| **Rechnung Prognose diesen Monat** | Kostenprognose plus monatliche Fixkosten: ungefähr deine Rechnung für diesen Monat |
+| **Fixkosten pro Monat** *(Diagnose)* | Grundgebühren zusätzlich zum kWh-Preis (Anbieter, Netzbetreiber, Messstelle). Aus der letzten Rechnung abgeleitet (Rechnung minus Verbrauch zum kWh-Preis), oder unter *Konfigurieren* selbst eintragen |
+| **Grundgebühr Anbieter** *(Diagnose)* | Die monatliche Grundgebühr deines Tarifs, falls Nomos sie für deinen Schlüssel zeigt |
 | **Verbrauch / Kosten Prognose diesen Monat** | Der Monat bis jetzt, hochgerechnet auf den ganzen Monat |
 | **Erwarteter Jahresverbrauch** *(Diagnose)* | Der Jahresverbrauch aus deinem Vertrag |
 | **Letzte Rechnung** | Betrag der neuesten Rechnung; Zeitraum, Verbrauch und Status als Attribute, dazu `invoices` mit allen Rechnungen |

@@ -22,6 +22,9 @@ All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-
 | **Consumption this month / last month** | kWh per calendar month from the imported meter data, up to the end of yesterday (smart meter only) |
 | **Cost this month / last month** | What that consumption cost at your price per kWh, without the monthly base fee (smart meter only) |
 | **Average price paid this month / last month** | Cost divided by consumption: what a kWh cost you on average, weighted by when you used it |
+| **Invoice forecast this month** | Cost forecast plus the monthly fixed costs: what this month's invoice will roughly be |
+| **Fixed costs per month** *(diagnostic)* | Base fees beyond the kWh price (supplier, grid operator, metering). Taken from the last invoice (invoice minus consumption at the kWh price), or set them under *Configure* |
+| **Supplier base fee** *(diagnostic)* | The monthly base fee of your tariff, if Nomos shows it to your key |
 | **Consumption / cost forecast this month** | This month so far, extrapolated to the whole month |
 | **Expected annual consumption** *(diagnostic)* | The annual consumption in your contract |
 | **Last invoice** | Amount of the newest invoice; period, consumption and status as attributes, plus `invoices` with all invoices |

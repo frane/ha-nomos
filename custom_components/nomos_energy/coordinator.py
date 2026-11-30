@@ -17,7 +17,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import NomosAuthError, NomosClient, NomosConnectionError, NomosError, NomosForbiddenError
-from .const import ASSET_TYPES, CONF_SUBSCRIPTION, DOMAIN, PRICE_INTERVAL, SLOW_INTERVAL
+from .const import ASSET_TYPES, CONF_FIXED_COSTS, CONF_SUBSCRIPTION, DOMAIN, PRICE_INTERVAL, SLOW_INTERVAL
 from .statistics import MonthTotals, async_import_invoices, async_import_usage, async_month_totals
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,6 +68,8 @@ class NomosData:
     usage_yesterday: float | None = None
     usage_updated: datetime | None = None
     months: MonthTotals | None = None
+    plan: dict[str, Any] = field(default_factory=dict)
+    fixed_costs_setting: float | None = None
     meter_readings: list[dict[str, Any]] = field(default_factory=list)
     meter_orders: list[dict[str, Any]] = field(default_factory=list)
     assets: list[dict[str, Any]] = field(default_factory=list)
@@ -95,6 +97,31 @@ class NomosData:
     @property
     def latest_invoice(self) -> dict[str, Any] | None:
         return next(iter(self.billed_invoices), None)
+
+    @property
+    def fixed_costs_from_invoice(self) -> float | None:
+        """Invoice minus the consumption at the kWh price, for last month: the base fees on the invoice."""
+        inv, months = self.latest_invoice, self.months
+        if not inv or not months or months.last_month_eur is None or inv.get("type") != "usage":
+            return None
+        last = (dt_util.now().date().replace(day=1) - timedelta(days=1))
+        if (inv.get("month"), inv.get("year")) != (last.month, last.year):
+            return None
+        return round(float(inv["total"]) - months.last_month_eur, 2)
+
+    @property
+    def fixed_costs(self) -> float | None:
+        """Monthly costs beyond the kWh price: as configured, else from the last invoice."""
+        if self.fixed_costs_setting is not None:
+            return self.fixed_costs_setting
+        return self.fixed_costs_from_invoice
+
+    @property
+    def invoice_forecast(self) -> float | None:
+        if not self.months or self.fixed_costs is None:
+            return None
+        energy = self.months.forecast(self.months.this_month_eur)
+        return None if energy is None else round(energy + self.fixed_costs, 2)
 
     @property
     def latest_meter_reading(self) -> dict[str, Any] | None:
@@ -158,7 +185,11 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         if (data.subscription.get("meter") or {}).get("type") != "analog":
             # Read every run: the import of the slow update is written by the recorder in the background.
             months = await async_month_totals(self.hass, self.subscription_id, today)
-        return replace(data, prices=parse_prices(prices), schedules=schedules, snapshots=snapshots, months=months)
+        setting = self.config_entry.options.get(CONF_FIXED_COSTS)
+        return replace(
+            data, prices=parse_prices(prices), schedules=schedules, snapshots=snapshots, months=months,
+            fixed_costs_setting=float(setting) if setting not in (None, "") else None,
+        )
 
     async def _optional(self, what: str, call: Callable[[], Awaitable[Any]], default: Any) -> Any:
         """Data a key may not see or a tariff may not have: missing is not an error."""
@@ -200,6 +231,10 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         data.invoices = await self.client.invoices(self.subscription_id)
         data.grid_fee_reductions = await self.client.grid_fee_reductions(self.subscription_id)
         sub = self.subscription_id
+        plan_id = data.subscription.get("plan")
+        plan_id = plan_id.get("id") if isinstance(plan_id, dict) else plan_id
+        if plan_id:
+            data.plan = await self._optional("tariff details", lambda: self.client.plan(plan_id), data.plan)
         async_import_invoices(self.hass, sub, data.billed_invoices, self.config_entry.title)
         data.meter_readings = await self._optional(
             "meter readings", lambda: self.client.meter_readings(sub), data.meter_readings)

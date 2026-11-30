@@ -7,10 +7,14 @@ from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_CLIENT_ID, CONF_CLIENT_SECRET
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -20,7 +24,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import NomosAuthError, NomosClient, NomosError
-from .const import CONF_SUBSCRIPTION, DOMAIN
+from .const import CONF_FIXED_COSTS, CONF_SUBSCRIPTION, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +45,11 @@ def subscription_title(sub: dict[str, Any]) -> str:
 
 class NomosConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> NomosOptionsFlow:
+        return NomosOptionsFlow()
 
     def __init__(self) -> None:
         self._key: dict[str, str] = {}
@@ -121,4 +130,20 @@ class NomosConfigFlow(ConfigFlow, domain=DOMAIN):
                 KEY_SCHEMA, {CONF_CLIENT_ID: entry.data[CONF_CLIENT_ID]}
             ),
             errors=errors,
+        )
+
+
+class NomosOptionsFlow(OptionsFlow):
+    """Monthly fixed costs for the invoice forecast; empty takes them from the last invoice."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        schema = vol.Schema({
+            vol.Optional(CONF_FIXED_COSTS): NumberSelector(NumberSelectorConfig(
+                min=0, max=1000, step=0.01, unit_of_measurement="EUR", mode=NumberSelectorMode.BOX,
+            )),
+        })
+        return self.async_show_form(
+            step_id="init", data_schema=self.add_suggested_values_to_schema(schema, self.config_entry.options),
         )

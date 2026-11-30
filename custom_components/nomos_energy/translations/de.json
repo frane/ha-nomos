@@ -193,6 +193,15 @@
       },
       "price_paid_last_month": {
         "name": "Bezahlter Durchschnittspreis letzten Monat"
+      },
+      "invoice_forecast": {
+        "name": "Rechnung Prognose diesen Monat"
+      },
+      "fixed_costs": {
+        "name": "Fixkosten pro Monat"
+      },
+      "base_fee": {
+        "name": "Grundgebühr Anbieter"
       }
     },
     "binary_sensor": {
@@ -337,6 +346,20 @@
     },
     "inverter": {
       "name": "Wechselrichter"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fixkosten",
+        "description": "Grundgebühren pro Monat zusätzlich zum kWh-Preis: Anbieter, Netzbetreiber, Messstelle. Leer lassen, um sie aus der letzten Rechnung zu übernehmen.",
+        "data": {
+          "fixed_costs": "Fixkosten pro Monat"
+        },
+        "data_description": {
+          "fixed_costs": "EUR inkl. MwSt."
+        }
+      }
     }
   }
 }

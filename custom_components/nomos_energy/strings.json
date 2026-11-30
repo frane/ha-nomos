@@ -193,6 +193,15 @@
       },
       "price_paid_last_month": {
         "name": "Average price paid last month"
+      },
+      "invoice_forecast": {
+        "name": "Invoice forecast this month"
+      },
+      "fixed_costs": {
+        "name": "Fixed costs per month"
+      },
+      "base_fee": {
+        "name": "Supplier base fee"
       }
     },
     "binary_sensor": {
@@ -337,6 +346,20 @@
     },
     "inverter": {
       "name": "Inverter"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fixed costs",
+        "description": "Base fees per month beyond the kWh price: supplier, grid operator, metering. Leave empty to take them from the last invoice.",
+        "data": {
+          "fixed_costs": "Fixed costs per month"
+        },
+        "data_description": {
+          "fixed_costs": "EUR incl. VAT"
+        }
+      }
     }
   }
 }

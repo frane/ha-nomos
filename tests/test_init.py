@@ -78,6 +78,14 @@ async def test_config_flow_picks_one_of_several_contracts(hass, nomos):
     assert result["data"][CONF_SUBSCRIPTION] == "sub_feedin"
 
 
+async def test_options(hass, nomos, entry):
+    await _setup(hass, entry)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"fixed_costs": 15.5})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options == {"fixed_costs": 15.5}
+
+
 async def test_config_flow_once_per_contract(hass, nomos, entry):
     result = await _key_step(hass)
     assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
@@ -100,7 +108,7 @@ async def test_entities(hass, nomos, entry):
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_average_price_today").state) == 0.415
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_consumption_yesterday").state) == 24
     invoice = _state(hass, "sensor.thermondo_musterstrasse_1_last_invoice")
-    assert float(invoice.state) == 218.4 and invoice.attributes["invoice_number"] == "A-002"
+    assert float(invoice.state) == 325.08 and invoice.attributes["invoice_number"] == "A-002"
     assert _state(hass, "sensor.thermondo_musterstrasse_1_grid_fee_reduction_module_1").state == "ordered"
     assert _state(hass, "sensor.thermondo_musterstrasse_1_grid_fee_reduction_module_3").state == "none"
     assert _state(hass, "sensor.thermondo_musterstrasse_1_contract").state == "active"
@@ -131,7 +139,16 @@ async def test_month_totals(hass, nomos, entry):
     assert float(_state(hass, p + "expected_annual_consumption").state) == 9000
     # invoices as statistics, one per billing period
     invoiced = await _last(hass, "nomos_energy:" + SUB + "_invoiced")
-    assert invoiced["sum"] == pytest.approx(160.2 + 218.4)
+    assert invoiced["sum"] == pytest.approx(160.2 + 325.08)
+    # fixed costs from the October invoice: 325.08 minus October at the kWh price
+    assert float(_state(hass, p + "fixed_costs_per_month").state) == pytest.approx(325.08 - (31 * 9.96 + 0.32))
+    assert float(_state(hass, p + "invoice_forecast_this_month").state) == pytest.approx(30 * 9.96 + 16.0, abs=0.01)
+    assert float(_state(hass, p + "supplier_base_fee").state) == 10.99
+    # configured fixed costs win
+    hass.config_entries.async_update_entry(entry, options={"fixed_costs": 20})
+    await hass.async_block_till_done()
+    await entry.runtime_data.async_refresh()
+    assert float(_state(hass, p + "invoice_forecast_this_month").state) == pytest.approx(30 * 9.96 + 20, abs=0.01)
 
 
 @pytest.mark.freeze_time(NOW)

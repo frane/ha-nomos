@@ -98,6 +98,14 @@ def _paid(data: NomosData, period: str) -> float | None:
     return round(eur / kwh, 4) if kwh and eur is not None else None
 
 
+def _fixed_attributes(data: NomosData) -> dict[str, Any]:
+    return {
+        "fixed_costs_source": "configured" if data.fixed_costs_setting is not None else "last invoice",
+        "fixed_costs_on_last_invoice": data.fixed_costs_from_invoice,
+        "supplier_base_fee": data.plan.get("price"),
+    }
+
+
 def _month_attributes(data: NomosData) -> dict[str, Any] | None:
     if not data.months or not data.months.until:
         return None
@@ -190,6 +198,22 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
         key="cost_month_forecast", attributes=_month_attributes, smart_meter_only=True,
         value=lambda d: d.months.forecast(d.months.this_month_eur) if d.months else None,
         device_class=SensorDeviceClass.MONETARY, native_unit_of_measurement="EUR", suggested_display_precision=0,
+    ),
+    NomosSensorDescription(
+        key="invoice_forecast", value=lambda d: d.invoice_forecast, attributes=_fixed_attributes,
+        smart_meter_only=True, device_class=SensorDeviceClass.MONETARY, native_unit_of_measurement="EUR",
+        suggested_display_precision=0,
+    ),
+    NomosSensorDescription(
+        key="fixed_costs", value=lambda d: d.fixed_costs, attributes=_fixed_attributes,
+        device_class=SensorDeviceClass.MONETARY, native_unit_of_measurement="EUR", suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    NomosSensorDescription(
+        key="base_fee", value=lambda d: d.plan.get("price"),
+        attributes=lambda d: {"tariff": d.plan.get("name")} if d.plan.get("name") else None,
+        device_class=SensorDeviceClass.MONETARY, native_unit_of_measurement="EUR", suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC, exists=lambda d: d.plan.get("price") is not None,
     ),
     NomosSensorDescription(
         key="estimated_usage", value=lambda d: d.subscription.get("estimated_usage"),
