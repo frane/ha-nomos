@@ -19,13 +19,33 @@ All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-
 | **Next price** | Total price of the next interval |
 | **Lowest / highest / average price today** | Over all intervals of today |
 | **Consumption yesterday** | kWh your meter recorded yesterday (smart meter only) |
-| **Last invoice** | Amount of the newest invoice; period, consumption and status as attributes |
+| **Consumption this month / last month** | kWh per calendar month from the imported meter data, up to the end of yesterday (smart meter only) |
+| **Cost this month / last month** | What that consumption cost at your price per kWh, without the monthly base fee (smart meter only) |
+| **Last invoice** | Amount of the newest invoice; period, consumption and status as attributes, plus `invoices` with all invoices |
+| **Meter reading** | The newest reading Nomos has (from the grid operator, estimated or reported by you), with the last readings as attributes |
+| **Smart meter order** *(diagnostic)* | Where the smart meter order stands, if Nomos ordered one |
 | **Contract** *(diagnostic)* | pending, active or ended |
 | **Grid fee reduction module 1 / 2 / 3** *(diagnostic)* | Where your §14a application stands: not requested, requested, sent to grid operator, rejected, active, ended. Module 2 is disabled by default, few people use it. |
 | **Statistics … consumption / … cost** | Hourly consumption and its cost for the energy dashboard (see below) |
 | **Action: Submit meter reading** | Report a reading, e.g. for an analog meter |
+| **Action: Save invoice** | Saves an invoice as PDF to the media folder (*Media → My media → nomos*); the newest unless you give a number |
 
-Prices are fetched every 15 minutes and switch exactly at the start of each interval. Consumption, invoices and §14a are fetched hourly.
+### Devices
+
+If Nomos knows devices of your household (heat pump, wallbox, battery, solar, inverter), each gets a device of its own. With some tariffs, e.g. thermondo intelligence, Nomos plans what they do every quarter hour:
+
+| Entity | What it means |
+|---|---|
+| **Plan** | What the device does now: *own control* (no plan), *fixed power*, *solar surplus*, or *own control with limits*. The plan for today and tomorrow is in the attributes. |
+| **Steered by Nomos** | On while a Nomos plan is in force |
+| **Planned power** | The power the plan expects now, in kW |
+| **Power limit / output limit** | Cap on power drawn / delivered in this quarter hour, if the plan sets one |
+| **Controlled by**, **Reachable** *(diagnostic)* | What the device last reported to Nomos |
+| **Reported power / charge**, **Car connected** | Also reported to Nomos; disabled by default, your own integrations show this live |
+
+Whether your API key may read devices depends on the tariff; if not, they simply don't appear.
+
+Prices are fetched every 15 minutes and switch exactly at the start of each interval. Device plans every 15 minutes too; consumption, invoices, meter readings and §14a hourly.
 
 ## Installation
 

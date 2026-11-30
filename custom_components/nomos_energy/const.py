@@ -21,3 +21,12 @@ HISTORY_DAYS = 90
 
 GRID_FEE_MODULES = ("enwg-14a-module-1", "enwg-14a-module-2", "enwg-14a-module-3")
 GRID_FEE_STATUSES = ["none", "intended", "ordered", "rejected", "activated", "ended"]
+
+# Devices Nomos knows of (assets); the household meter points are left out,
+# their values are the house's own grid connection.
+ASSET_TYPES = ("heat_pump", "wallbox", "battery", "solar", "inverter")
+PLAN_MODES = ["own", "setpoint", "self_consumption", "local"]
+CONTROLLED_BY = ["schedule", "local", "customer", "grid_operator", "protection", "unknown"]
+METER_ORDER_STATUSES = [
+    "created", "placed", "check_submitted", "check_reviewed", "scheduled", "installed", "activated", "cancelled",
+]

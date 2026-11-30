@@ -115,6 +115,80 @@
           "active": "Active",
           "ended": "Ended"
         }
+      },
+      "usage_this_month": {
+        "name": "Consumption this month"
+      },
+      "usage_last_month": {
+        "name": "Consumption last month"
+      },
+      "cost_this_month": {
+        "name": "Cost this month"
+      },
+      "cost_last_month": {
+        "name": "Cost last month"
+      },
+      "meter_reading": {
+        "name": "Meter reading"
+      },
+      "meter_order": {
+        "name": "Smart meter order",
+        "state": {
+          "created": "Created",
+          "placed": "Ordered",
+          "check_submitted": "Check submitted",
+          "check_reviewed": "Check reviewed",
+          "scheduled": "Appointment set",
+          "installed": "Installed",
+          "activated": "Active",
+          "cancelled": "Cancelled"
+        }
+      },
+      "plan": {
+        "name": "Plan",
+        "state": {
+          "own": "Own control",
+          "setpoint": "Fixed power",
+          "self_consumption": "Solar surplus",
+          "local": "Own control with limits"
+        }
+      },
+      "planned_power": {
+        "name": "Planned power"
+      },
+      "power_limit": {
+        "name": "Power limit"
+      },
+      "output_limit": {
+        "name": "Output limit"
+      },
+      "reported_power": {
+        "name": "Reported power"
+      },
+      "reported_soc": {
+        "name": "Reported charge"
+      },
+      "controlled_by": {
+        "name": "Controlled by",
+        "state": {
+          "schedule": "Nomos plan",
+          "local": "Device",
+          "customer": "Customer",
+          "grid_operator": "Grid operator",
+          "protection": "Protection",
+          "unknown": "Unknown"
+        }
+      }
+    },
+    "binary_sensor": {
+      "steered": {
+        "name": "Steered by Nomos"
+      },
+      "online": {
+        "name": "Reachable"
+      },
+      "car_connected": {
+        "name": "Car connected"
       }
     }
   },
@@ -127,6 +201,9 @@
     },
     "request_failed": {
       "message": "Nomos refused the request: {error}"
+    },
+    "invoice_not_found": {
+      "message": "No invoice {number} found."
     }
   },
   "services": {
@@ -151,6 +228,37 @@
           "description": "Optional note."
         }
       }
+    },
+    "download_invoice": {
+      "name": "Save invoice",
+      "description": "Saves an invoice as PDF to the media folder (Media → My media → nomos).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Contract",
+          "description": "The Nomos contract."
+        },
+        "invoice_number": {
+          "name": "Invoice number",
+          "description": "Leave empty for the newest invoice."
+        }
+      }
+    }
+  },
+  "device": {
+    "heat_pump": {
+      "name": "Heat pump"
+    },
+    "wallbox": {
+      "name": "Wallbox"
+    },
+    "battery": {
+      "name": "Battery"
+    },
+    "solar": {
+      "name": "Solar"
+    },
+    "inverter": {
+      "name": "Inverter"
     }
   }
 }

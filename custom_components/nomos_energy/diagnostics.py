@@ -14,6 +14,7 @@ from .coordinator import NomosConfigEntry
 TO_REDACT = {
     CONF_CLIENT_ID, CONF_CLIENT_SECRET, "first_name", "last_name", "company_name", "email", "iban",
     "account_holder", "street", "house_number", "vat_id", "number", "melo", "malo", "invoice_number",
+    "metadata", "external_id", "mastr_unit_id",
 }
 
 
@@ -26,4 +27,12 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NomosCo
         "invoices": async_redact_data(data.invoices, TO_REDACT),
         "grid_fee_reductions": data.grid_fee_reductions,
         "usage_yesterday": data.usage_yesterday,
+        "months": asdict(data.months) if data.months else None,
+        "meter_readings": data.meter_readings[-5:],
+        "meter_orders": data.meter_orders,
+        "assets": async_redact_data(data.assets, TO_REDACT),
+        "schedules": {
+            a: [{**s, "start": s["start"].isoformat()} for s in slots[:8]] for a, slots in data.schedules.items()
+        },
+        "snapshots": data.snapshots,
     }

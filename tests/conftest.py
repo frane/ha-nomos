@@ -64,6 +64,17 @@ class FakeNomos:
         self.preliminary_days: set[date] = set()  # single days that stay preliminary
         self.readings: list[dict] = []
         self.calls: list[str] = []
+        self.assets_forbidden = False
+        self.assets = [
+            {"object": "asset", "id": "ha_hp", "household": "hh_1", "type": "heat_pump", "status": "active",
+             "is_steerable": True, "steered_by_nomos": True, "manufacturer": "LG", "model": "Therma V",
+             "metadata": {"serial_number": "SN-1"}, "heat_pump": {"control_interface": "sg_ready", "max_in_kw": 5}},
+            {"object": "asset", "id": "ha_wb", "household": "hh_1", "type": "wallbox", "status": "active",
+             "is_steerable": True, "steered_by_nomos": False, "manufacturer": "Elli", "model": "Charger 2",
+             "metadata": None, "wallbox": {"max_in_kw": 11, "min_in_kw": 4.2, "phases": 3}},
+            {"object": "asset", "id": "ha_net", "household": "hh_1", "type": "household_net", "status": "active"},
+            {"object": "asset", "id": "ha_old", "household": "hh_1", "type": "battery", "status": "decommissioned"},
+        ]
 
     def _check_basic(self, request: web.Request) -> None:
         raw = request.headers.get("Authorization", "")
@@ -158,6 +169,68 @@ class FakeNomos:
              "valid_until": None, "created_at": "2026-11-20T10:00:00Z", "updated_at": "2026-11-20T10:00:00Z"},
         ]})
 
+    async def meter_readings(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        assert request.query["filter[subscription][eq]"] == SUB
+        base = {"object": "meter_reading", "customer": "cus_1", "subscription": SUB, "meter": "met_1"}
+        return web.json_response({"object": "list", "has_more": False, "items": [
+            {**base, "id": "read_1", "value": 1000.0, "timestamp": "2026-08-31T22:00:00.000Z", "type": "grid_reading",
+             "created_at": "2026-09-01T08:00:00Z"},
+            {**base, "id": "read_2", "value": 3120.5, "timestamp": "2026-10-31T23:00:00.000Z",
+             "type": "grid_estimation", "created_at": "2026-11-01T08:00:00Z"},
+        ]})
+
+    async def meter_orders(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        return web.json_response({"object": "list", "has_more": False, "items": [
+            {"object": "meter_order", "id": "smo_1", "subscription": SUB, "customer": "cus_1",
+             "provider": "energy-metering", "status": "activated", "created_at": "2026-07-01T10:00:00Z",
+             "installed_at": "2026-08-20T10:00:00Z", "activated_at": "2026-08-25T10:00:00Z", "cancelled_at": None,
+             "cancelled_reason": None, "blocked_at": None, "blocked_reason": None, "appointment_at": None},
+        ]})
+
+    async def list_assets(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        if self.assets_forbidden:
+            return web.json_response({"error": {"code": "FORBIDDEN"}}, status=403)
+        assert request.query["filter[household][eq]"] == "hh_1"
+        return web.json_response({"object": "list", "has_more": False, "items": self.assets})
+
+    async def schedule(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        asset = request.match_info["id"]
+        start = _utc(date.fromisoformat(request.query["start"]))
+        ten = start + timedelta(hours=10)  # 10:00 local
+        items = []
+        if asset == "ha_hp":
+            items = [{"timestamp": (ten + timedelta(minutes=15 * i)).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+                      "mode": "local", "power_kw": None, "max_in_kw": 4.2, "max_out_kw": None, "min_soc": None,
+                      "max_soc": None, "expected_power_kw": 2.5, "author": "nomos"} for i in range(8)]
+        elif asset == "ha_wb":
+            items = [{"timestamp": ten.strftime("%Y-%m-%dT%H:%M:%S.000Z"), "mode": "setpoint", "power_kw": 11,
+                      "max_in_kw": None, "max_out_kw": None, "min_soc": None, "max_soc": None,
+                      "expected_power_kw": 7, "author": "nomos"}]
+        return web.json_response({"object": "asset_schedule", "asset": asset, "resolution": "15min", "items": items})
+
+    async def snapshots(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        return web.json_response({"object": "list", "has_more": False, "items": [
+            {"object": "asset_snapshot", "asset": "ha_hp", "timestamp": "2026-11-30T09:00:00.000Z",
+             "is_online": True, "power_kw": 2.1, "soc": None, "is_car_connected": None,
+             "controlled_by": "schedule", "curtailment": None, "max_out_kw": None},
+            {"object": "asset_snapshot", "asset": "ha_wb", "timestamp": "2026-11-30T09:00:00.000Z",
+             "is_online": True, "power_kw": 7.0, "soc": None, "is_car_connected": True,
+             "controlled_by": "local", "curtailment": None, "max_out_kw": None},
+        ]})
+
+    async def invoice_file(self, request: web.Request) -> web.Response:
+        self._check_bearer(request)
+        raise web.HTTPFound(f"/storage/{request.match_info['id']}.pdf?signature=x")
+
+    async def storage(self, request: web.Request) -> web.Response:
+        assert "Authorization" not in request.headers
+        return web.Response(body=b"%PDF-1.7 " + request.match_info["name"].encode(), content_type="application/pdf")
+
     async def add_reading(self, request: web.Request) -> web.Response:
         self._check_bearer(request)
         if self.read_only:
@@ -187,6 +260,13 @@ async def nomos(hass, socket_enabled, monkeypatch):
     app.router.add_get("/invoices", fake.invoices)
     app.router.add_get("/grid-fee-reductions", fake.grid_fee_reductions)
     app.router.add_post("/meter-readings", fake.add_reading)
+    app.router.add_get("/meter-readings", fake.meter_readings)
+    app.router.add_get("/meter-orders", fake.meter_orders)
+    app.router.add_get("/assets", fake.list_assets)
+    app.router.add_get("/assets/{id}/schedule", fake.schedule)
+    app.router.add_get("/asset-snapshots", fake.snapshots)
+    app.router.add_get("/invoices/{id}/file", fake.invoice_file)
+    app.router.add_get("/storage/{name}", fake.storage)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)

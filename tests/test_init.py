@@ -103,6 +103,79 @@ async def test_entities(hass, nomos, entry):
     assert _state(hass, "sensor.thermondo_musterstrasse_1_grid_fee_reduction_module_1").state == "ordered"
     assert _state(hass, "sensor.thermondo_musterstrasse_1_grid_fee_reduction_module_3").state == "none"
     assert _state(hass, "sensor.thermondo_musterstrasse_1_contract").state == "active"
+    assert [i["invoice_number"] for i in invoice.attributes["invoices"]] == ["A-002", "A-001"]
+    reading = _state(hass, "sensor.thermondo_musterstrasse_1_meter_reading")
+    assert float(reading.state) == 3120.5
+    assert reading.attributes["date"] == "2026-11-01" and reading.attributes["source"] == "grid_estimation"
+    assert _state(hass, "sensor.thermondo_musterstrasse_1_smart_meter_order").state == "activated"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_month_totals(hass, nomos, entry):
+    await _setup(hass, entry)
+    await async_wait_recording_done(hass)
+    await entry.runtime_data.async_refresh()  # totals are read after the import has been written
+    await hass.async_block_till_done()
+    p = "sensor.thermondo_musterstrasse_1_"
+    assert float(_state(hass, p + "consumption_this_month").state) == pytest.approx(29 * 24)
+    assert float(_state(hass, p + "consumption_last_month").state) == pytest.approx(31 * 24 + 1)
+    assert float(_state(hass, p + "cost_this_month").state) == pytest.approx(29 * 9.96)
+    assert float(_state(hass, p + "cost_last_month").state) == pytest.approx(31 * 9.96 + 0.32)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_devices(hass, nomos, entry):
+    await _setup(hass, entry)
+    plan = _state(hass, "sensor.heat_pump_plan")
+    assert plan.state == "local"
+    assert plan.attributes["max_in_kw"] == 4.2 and plan.attributes["author"] == "nomos"
+    assert len(plan.attributes["plan_today"]) == 8
+    assert float(_state(hass, "sensor.heat_pump_planned_power").state) == 2.5
+    assert float(_state(hass, "sensor.heat_pump_power_limit").state) == 4.2
+    assert _state(hass, "binary_sensor.heat_pump_steered_by_nomos").state == "on"
+    assert _state(hass, "binary_sensor.heat_pump_reachable").state == "on"
+    assert _state(hass, "sensor.heat_pump_controlled_by").state == "schedule"
+    assert _state(hass, "sensor.wallbox_plan").state == "setpoint"
+    assert float(_state(hass, "sensor.wallbox_planned_power").state) == 7
+    # the household meter points and decommissioned devices are left out
+    assert not [e for e in hass.states.async_entity_ids() if "battery" in e or "household" in e]
+
+
+async def test_devices_follow_the_plan(hass, nomos, entry, freezer):
+    freezer.move_to("2026-11-30 09:14:30+00:00")  # 10:14 local, last quarter of the wallbox plan
+    await _setup(hass, entry)
+    assert _state(hass, "binary_sensor.wallbox_steered_by_nomos").state == "on"
+    freezer.move_to("2026-11-30 09:15:02+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert _state(hass, "binary_sensor.wallbox_steered_by_nomos").state == "off"
+    assert _state(hass, "sensor.wallbox_plan").state == "own"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_devices_hidden_from_the_key(hass, nomos, entry):
+    nomos.assets_forbidden = True
+    await _setup(hass, entry)
+    assert not hass.states.async_entity_ids("binary_sensor")
+    assert _state(hass, "sensor.thermondo_musterstrasse_1_price").state != "unavailable"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_download_invoice(hass, nomos, entry, tmp_path):
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    await _setup(hass, entry)
+    result = await hass.services.async_call(
+        DOMAIN, "download_invoice", {"config_entry_id": entry.entry_id}, blocking=True, return_response=True)
+    assert result["invoice_number"] == "A-002"
+    assert (tmp_path / "nomos" / "A-002.pdf").read_bytes() == b"%PDF-1.7 inv_2.pdf"
+    result = await hass.services.async_call(
+        DOMAIN, "download_invoice", {"config_entry_id": entry.entry_id, "invoice_number": "A-001"},
+        blocking=True, return_response=True)
+    assert (tmp_path / "nomos" / "A-001.pdf").exists()
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "download_invoice", {"config_entry_id": entry.entry_id, "invoice_number": "X"},
+            blocking=True, return_response=True)
 
 
 async def test_price_follows_the_clock(hass, nomos, entry, freezer):
@@ -186,6 +259,7 @@ async def test_diagnostics_hide_personal_data(hass, nomos, entry):
     await _setup(hass, entry)
     diag = await async_get_config_entry_diagnostics(hass, entry)
     text = str(diag)
-    for secret in (SECRET, CLIENT_ID, "Mustermann", "max@example.com", "DE00123", "Musterstraße", "50000000001"):
+    for secret in (SECRET, CLIENT_ID, "Mustermann", "max@example.com", "DE00123", "Musterstraße", "50000000001",
+                   "SN-1"):
         assert secret not in text
     assert diag["grid_fee_reductions"][1]["status"] == "ordered"

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from homeassistant.components.recorder import get_instance
@@ -35,6 +36,17 @@ _LOGGER = logging.getLogger(__name__)
 
 _CHUNK_DAYS = 14
 _RECHECK_DAYS = 7  # imported again on every run, so later corrections arrive
+
+
+@dataclass(frozen=True)
+class MonthTotals:
+    """Consumption (kWh) and its cost (EUR, energy price only) per calendar month, from the statistics."""
+
+    this_month_kwh: float | None
+    this_month_eur: float | None
+    last_month_kwh: float | None
+    last_month_eur: float | None
+    until: datetime | None  # end of the last hour with data
 
 
 def statistic_ids(subscription_id: str) -> tuple[str, str]:
@@ -140,3 +152,27 @@ def _hourly(
         bucket[1] += kwh * price(start)
         bucket[2] = bucket[2] and row.get("type") == "final"
     return {h: (round(v[0], 4), round(v[1], 4), v[2]) for h, v in hours.items()}
+
+
+async def async_month_totals(hass: HomeAssistant, subscription_id: str, today: date) -> MonthTotals:
+    energy_id, cost_id = statistic_ids(subscription_id)
+    this_month = today.replace(day=1)
+    last_month = (this_month - timedelta(days=1)).replace(day=1)
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, dt_util.start_of_local_day(last_month), None,
+        {energy_id, cost_id}, "month", None, {"change"},
+    )
+
+    def month(statistic_id: str, first: date) -> float | None:
+        start = dt_util.start_of_local_day(first).timestamp()
+        for row in rows.get(statistic_id) or []:
+            if abs(row["start"] - start) < 1:
+                return round(row.get("change") or 0.0, 3)
+        return None
+
+    last, _ = await _last(hass, energy_id)
+    return MonthTotals(
+        this_month_kwh=month(energy_id, this_month), this_month_eur=month(cost_id, this_month),
+        last_month_kwh=month(energy_id, last_month), last_month_eur=month(cost_id, last_month),
+        until=last + timedelta(hours=1) if last else None,
+    )

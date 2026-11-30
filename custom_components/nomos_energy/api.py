@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 import aiohttp
+from yarl import URL
 
 from .const import API_BASE, API_VERSION
 
@@ -147,6 +148,52 @@ class NomosClient:
 
     async def grid_fee_reductions(self, subscription_id: str) -> list[dict[str, Any]]:
         return await self._list("/grid-fee-reductions", {"filter[subscription][eq]": subscription_id})
+
+    async def meter_readings(self, subscription_id: str) -> list[dict[str, Any]]:
+        return await self._list("/meter-readings", {"filter[subscription][eq]": subscription_id})
+
+    async def meter_orders(self, subscription_id: str) -> list[dict[str, Any]]:
+        """Smart meter orders of the subscription."""
+        return await self._list("/meter-orders", {"filter[subscription][eq]": subscription_id})
+
+    async def assets(self, household_id: str) -> list[dict[str, Any]]:
+        """Devices of the household: heat pump, wallbox, battery, solar, inverter."""
+        return await self._list("/assets", {"filter[household][eq]": household_id})
+
+    async def asset_schedule(self, asset_id: str, start: date, end: date) -> dict[str, Any]:
+        """The quarter-hour plan for an asset over Berlin delivery dates."""
+        return await self._request(
+            "GET", f"/assets/{asset_id}/schedule", params={"start": start.isoformat(), "end": end.isoformat()},
+        )
+
+    async def asset_snapshots(self, household_id: str) -> list[dict[str, Any]]:
+        """The newest reported values of each asset from the last 24 hours."""
+        return await self._list("/asset-snapshots", {"filter[household][eq]": household_id})
+
+    async def invoice_pdf(self, invoice_id: str) -> bytes:
+        """The invoice as PDF. The API redirects to a signed storage URL, fetched without our token."""
+        if self._token is None or time.monotonic() >= self._token_until:
+            await self._fetch_token()
+        headers = {"Authorization": f"Bearer {self._token}", "X-API-Version": API_VERSION}
+        try:
+            async with self._session.get(
+                f"{self._base}/invoices/{invoice_id}/file", headers=headers,
+                allow_redirects=False, timeout=_TIMEOUT,
+            ) as resp:
+                if resp.status == 403:
+                    raise NomosForbiddenError(f"invoice file: {await resp.text()}")
+                if resp.status in (301, 302, 303, 307, 308):
+                    location = resp.url.join(URL(resp.headers["Location"]))
+                elif resp.status == 200:
+                    return await resp.read()
+                else:
+                    raise NomosConnectionError(f"invoice file: HTTP {resp.status}")
+            async with self._session.get(location, timeout=_TIMEOUT) as resp:
+                if resp.status != 200:
+                    raise NomosConnectionError(f"invoice file download: HTTP {resp.status}")
+                return await resp.read()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise NomosConnectionError(f"invoice file: {err}") from err
 
     async def add_meter_reading(
         self, subscription_id: str, value: float, timestamp: datetime, message: str | None = None

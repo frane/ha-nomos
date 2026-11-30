@@ -1,4 +1,4 @@
-"""Prices, consumption, invoices and §14a as sensors."""
+"""Prices, consumption, invoices, meter readings, §14a and device plans as sensors."""
 
 from __future__ import annotations
 
@@ -13,15 +13,15 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfEnergy
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from .const import GRID_FEE_MODULES, GRID_FEE_STATUSES
+from .const import CONTROLLED_BY, GRID_FEE_MODULES, GRID_FEE_STATUSES, METER_ORDER_STATUSES, PLAN_MODES
 from .coordinator import NomosConfigEntry, NomosCoordinator, NomosData, Price
-from .entity import NomosEntity
+from .entity import NomosAssetEntity, NomosEntity
 
 PRICE_UNIT = f"EUR/{UnitOfEnergy.KILO_WATT_HOUR}"
 
@@ -64,12 +64,51 @@ def _price_attributes(data: NomosData) -> dict[str, Any]:
     }
 
 
+_INVOICE_KEYS = ("invoice_number", "type", "status", "month", "year", "period_start", "period_end", "usage",
+                 "total", "issued_at", "paid_at")
+
+
 def _invoice_attributes(data: NomosData) -> dict[str, Any] | None:
     inv = data.latest_invoice
     if not inv:
         return None
-    keys = ("invoice_number", "type", "status", "period_start", "period_end", "usage", "issued_at", "paid_at")
-    return {k: inv.get(k) for k in keys}
+    return {
+        **{k: inv.get(k) for k in _INVOICE_KEYS if k != "total"},
+        "invoices": [{k: i.get(k) for k in _INVOICE_KEYS} for i in data.billed_invoices],
+    }
+
+
+def _month(attr: str) -> Callable[[NomosData], float | None]:
+    return lambda d: getattr(d.months, attr) if d.months else None
+
+
+def _month_attributes(data: NomosData) -> dict[str, Any] | None:
+    if not data.months or not data.months.until:
+        return None
+    return {"until": data.months.until.isoformat()}
+
+
+def _reading_attributes(data: NomosData) -> dict[str, Any] | None:
+    latest = data.latest_meter_reading
+    if not latest:
+        return None
+    readings = sorted(data.meter_readings, key=lambda r: r.get("timestamp") or "", reverse=True)
+    return {
+        "date": dt_util.as_local(dt_util.parse_datetime(latest["timestamp"])).date().isoformat()
+        if latest.get("timestamp") else None,
+        "source": latest.get("type"),
+        "readings": [{"timestamp": r.get("timestamp"), "value": r.get("value"), "source": r.get("type")}
+                     for r in readings[:24]],
+    }
+
+
+def _order_attributes(data: NomosData) -> dict[str, Any] | None:
+    order = data.meter_order
+    if not order:
+        return None
+    keys = ("provider", "appointment_at", "installed_at", "activated_at", "blocked_reason", "cancelled_reason",
+            "created_at")
+    return {k: order.get(k) for k in keys}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -79,6 +118,8 @@ class NomosSensorDescription(SensorEntityDescription):
     # Changes with the clock (price intervals), not only with new data.
     timed: bool = False
     smart_meter_only: bool = False
+    # Only created when the data exists (e.g. a smart meter order).
+    exists: Callable[[NomosData], bool] | None = None
 
 
 def _price(key: str, value: Callable[[NomosData], Any], **kw: Any) -> NomosSensorDescription:
@@ -101,6 +142,27 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
         key="usage_yesterday", value=lambda d: d.usage_yesterday, smart_meter_only=True,
         device_class=SensorDeviceClass.ENERGY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         suggested_display_precision=2,
+    ),
+    *(
+        NomosSensorDescription(
+            key=f"{kind}_{period}", value=_month(f"{period}_{'kwh' if kind == 'usage' else 'eur'}"),
+            attributes=_month_attributes, smart_meter_only=True, suggested_display_precision=2,
+            **({"device_class": SensorDeviceClass.ENERGY, "native_unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR}
+               if kind == "usage" else
+               {"device_class": SensorDeviceClass.MONETARY, "native_unit_of_measurement": "EUR"}),
+        )
+        for kind in ("usage", "cost") for period in ("this_month", "last_month")
+    ),
+    NomosSensorDescription(
+        key="meter_reading", value=lambda d: (d.latest_meter_reading or {}).get("value"),
+        attributes=_reading_attributes, device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, state_class=SensorStateClass.TOTAL_INCREASING,
+        suggested_display_precision=1, exists=lambda d: bool(d.meter_readings),
+    ),
+    NomosSensorDescription(
+        key="meter_order", value=lambda d: (d.meter_order or {}).get("status"),
+        attributes=_order_attributes, device_class=SensorDeviceClass.ENUM, options=METER_ORDER_STATUSES,
+        entity_category=EntityCategory.DIAGNOSTIC, exists=lambda d: bool(d.meter_orders),
     ),
     NomosSensorDescription(
         key="last_invoice", value=lambda d: (d.latest_invoice or {}).get("total"),
@@ -129,10 +191,17 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: NomosConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    analog = (coordinator.data.subscription.get("meter") or {}).get("type") == "analog"
-    async_add_entities(
-        NomosSensor(coordinator, d) for d in SENSORS if not (d.smart_meter_only and analog)
-    )
+    data = coordinator.data
+    analog = (data.subscription.get("meter") or {}).get("type") == "analog"
+    entities: list[SensorEntity] = [
+        NomosSensor(coordinator, d) for d in SENSORS
+        if not (d.smart_meter_only and analog) and (d.exists is None or d.exists(data))
+    ]
+    for asset in data.assets:
+        entities.extend(
+            NomosAssetSensor(coordinator, asset, d) for d in ASSET_SENSORS if d.applies(asset["type"])
+        )
+    async_add_entities(entities)
 
 
 class NomosSensor(NomosEntity, SensorEntity):
@@ -163,3 +232,121 @@ class NomosSensor(NomosEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         fn = self.entity_description.attributes
         return fn(self.coordinator.data) if fn else None
+
+
+def _slot_value(field: str) -> Callable[[dict[str, Any] | None, dict[str, Any] | None], Any]:
+    return lambda slot, _snap: slot.get(field) if slot else None
+
+
+def _planned_power(slot: dict[str, Any] | None, _snap: dict[str, Any] | None) -> float | None:
+    if not slot:
+        return None
+    if slot.get("expected_power_kw") is not None:
+        return slot["expected_power_kw"]
+    return slot.get("power_kw")
+
+
+def _snap_value(field: str) -> Callable[[dict[str, Any] | None, dict[str, Any] | None], Any]:
+    return lambda _slot, snap: snap.get(field) if snap and snap.get("is_online") is not False else None
+
+
+@dataclass(frozen=True, kw_only=True)
+class NomosAssetSensorDescription(SensorEntityDescription):
+    # (slot now, newest snapshot) -> value
+    value: Callable[[dict[str, Any] | None, dict[str, Any] | None], Any]
+    types: tuple[str, ...] | None = None  # None: every device
+    plan_attributes: bool = False
+
+    def applies(self, asset_type: str) -> bool:
+        return self.types is None or asset_type in self.types
+
+
+ASSET_SENSORS: tuple[NomosAssetSensorDescription, ...] = (
+    NomosAssetSensorDescription(
+        key="plan", value=lambda slot, _snap: slot.get("mode") if slot else "own",
+        device_class=SensorDeviceClass.ENUM, options=PLAN_MODES, plan_attributes=True,
+    ),
+    NomosAssetSensorDescription(
+        key="planned_power", value=_planned_power, device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, suggested_display_precision=2,
+        types=("battery", "wallbox", "heat_pump", "solar"),
+    ),
+    NomosAssetSensorDescription(
+        key="power_limit", value=_slot_value("max_in_kw"), device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, suggested_display_precision=2,
+        types=("battery", "wallbox", "heat_pump"),
+    ),
+    NomosAssetSensorDescription(
+        key="output_limit", value=_slot_value("max_out_kw"), device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, suggested_display_precision=2,
+        types=("battery", "inverter"),
+    ),
+    NomosAssetSensorDescription(
+        key="reported_power", value=_snap_value("power_kw"), device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.KILO_WATT, state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=2, entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False, types=("battery", "wallbox", "heat_pump", "solar"),
+    ),
+    NomosAssetSensorDescription(
+        key="reported_soc",
+        value=lambda _slot, snap: round(snap["soc"] * 100, 1) if snap and snap.get("soc") is not None else None,
+        device_class=SensorDeviceClass.BATTERY, native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT, entity_category=EntityCategory.DIAGNOSTIC,
+        entity_registry_enabled_default=False, types=("battery",),
+    ),
+    NomosAssetSensorDescription(
+        key="controlled_by", value=_snap_value("controlled_by"), device_class=SensorDeviceClass.ENUM,
+        options=CONTROLLED_BY, entity_category=EntityCategory.DIAGNOSTIC,
+        types=("battery", "wallbox", "heat_pump", "inverter"),
+    ),
+)
+
+_SLOT_KEYS = ("mode", "power_kw", "max_in_kw", "max_out_kw", "min_soc", "max_soc", "expected_power_kw", "author")
+
+
+class NomosAssetSensor(NomosAssetEntity, SensorEntity):
+    """What Nomos plans for a device in this quarter hour, and what the device last reported."""
+
+    entity_description: NomosAssetSensorDescription
+    _unrecorded_attributes = frozenset({"plan_today", "plan_tomorrow"})
+
+    def __init__(
+        self, coordinator: NomosCoordinator, asset: dict[str, Any], description: NomosAssetSensorDescription
+    ) -> None:
+        super().__init__(coordinator, asset, description.key)
+        self.entity_description = description
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(async_track_time_change(
+            self.hass, self._tick, minute=(0, 15, 30, 45), second=1
+        ))
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> Any:
+        data = self.coordinator.data
+        return self.entity_description.value(data.slot_at(self.asset_id, _now()), data.snapshots.get(self.asset_id))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        if not self.entity_description.plan_attributes:
+            return None
+        data = self.coordinator.data
+        slot = data.slot_at(self.asset_id, _now()) or {}
+        today = dt_util.now().date()
+
+        def day(d: Any) -> list[dict[str, Any]]:
+            return [
+                {"start": s["start"].isoformat(), **{k: s.get(k) for k in _SLOT_KEYS if s.get(k) is not None}}
+                for s in data.schedules.get(self.asset_id, []) if dt_util.as_local(s["start"]).date() == d
+            ]
+
+        return {
+            **{k: slot.get(k) for k in _SLOT_KEYS if k != "mode"},
+            "plan_today": day(today),
+            "plan_tomorrow": day(today + timedelta(days=1)),
+        }

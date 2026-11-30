@@ -1,23 +1,100 @@
 {
   "entity": {
     "sensor": {
-      "price": {"default": "mdi:currency-eur"},
-      "price_electricity": {"default": "mdi:transmission-tower"},
-      "price_grid": {"default": "mdi:transmission-tower-export"},
-      "price_levies": {"default": "mdi:bank"},
-      "price_next": {"default": "mdi:clock-end"},
-      "price_min_today": {"default": "mdi:arrow-collapse-down"},
-      "price_max_today": {"default": "mdi:arrow-collapse-up"},
-      "price_avg_today": {"default": "mdi:chart-bell-curve"},
-      "usage_yesterday": {"default": "mdi:lightning-bolt"},
-      "last_invoice": {"default": "mdi:file-document-outline"},
-      "grid_fee_module_1": {"default": "mdi:sale"},
-      "grid_fee_module_2": {"default": "mdi:sale"},
-      "grid_fee_module_3": {"default": "mdi:clock-time-four-outline"},
-      "subscription_status": {"default": "mdi:file-sign"}
+      "price": {
+        "default": "mdi:currency-eur"
+      },
+      "price_electricity": {
+        "default": "mdi:transmission-tower"
+      },
+      "price_grid": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "price_levies": {
+        "default": "mdi:bank"
+      },
+      "price_next": {
+        "default": "mdi:clock-end"
+      },
+      "price_min_today": {
+        "default": "mdi:arrow-collapse-down"
+      },
+      "price_max_today": {
+        "default": "mdi:arrow-collapse-up"
+      },
+      "price_avg_today": {
+        "default": "mdi:chart-bell-curve"
+      },
+      "usage_yesterday": {
+        "default": "mdi:lightning-bolt"
+      },
+      "last_invoice": {
+        "default": "mdi:file-document-outline"
+      },
+      "grid_fee_module_1": {
+        "default": "mdi:sale"
+      },
+      "grid_fee_module_2": {
+        "default": "mdi:sale"
+      },
+      "grid_fee_module_3": {
+        "default": "mdi:clock-time-four-outline"
+      },
+      "subscription_status": {
+        "default": "mdi:file-sign"
+      },
+      "usage_this_month": {
+        "default": "mdi:calendar-month"
+      },
+      "usage_last_month": {
+        "default": "mdi:calendar-arrow-left"
+      },
+      "cost_this_month": {
+        "default": "mdi:cash"
+      },
+      "cost_last_month": {
+        "default": "mdi:cash-clock"
+      },
+      "meter_reading": {
+        "default": "mdi:counter"
+      },
+      "meter_order": {
+        "default": "mdi:meter-electric-outline"
+      },
+      "plan": {
+        "default": "mdi:calendar-clock"
+      },
+      "planned_power": {
+        "default": "mdi:flash-outline"
+      },
+      "power_limit": {
+        "default": "mdi:speedometer-slow"
+      },
+      "output_limit": {
+        "default": "mdi:speedometer-slow"
+      },
+      "reported_power": {
+        "default": "mdi:flash"
+      },
+      "controlled_by": {
+        "default": "mdi:account-cog"
+      }
+    },
+    "binary_sensor": {
+      "steered": {
+        "default": "mdi:robot-outline",
+        "state": {
+          "on": "mdi:robot"
+        }
+      }
     }
   },
   "services": {
-    "submit_meter_reading": {"service": "mdi:counter"}
+    "submit_meter_reading": {
+      "service": "mdi:counter"
+    },
+    "download_invoice": {
+      "service": "mdi:file-download-outline"
+    }
   }
 }

@@ -20,3 +20,13 @@ submit_meter_reading:
     message:
       selector:
         text:
+download_invoice:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nomos_energy
+    invoice_number:
+      selector:
+        text:

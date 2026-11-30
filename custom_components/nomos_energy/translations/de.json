@@ -115,6 +115,80 @@
           "active": "Aktiv",
           "ended": "Beendet"
         }
+      },
+      "usage_this_month": {
+        "name": "Verbrauch diesen Monat"
+      },
+      "usage_last_month": {
+        "name": "Verbrauch letzten Monat"
+      },
+      "cost_this_month": {
+        "name": "Kosten diesen Monat"
+      },
+      "cost_last_month": {
+        "name": "Kosten letzten Monat"
+      },
+      "meter_reading": {
+        "name": "Zählerstand"
+      },
+      "meter_order": {
+        "name": "Smart-Meter-Bestellung",
+        "state": {
+          "created": "Angelegt",
+          "placed": "Bestellt",
+          "check_submitted": "Prüfung eingereicht",
+          "check_reviewed": "Geprüft",
+          "scheduled": "Termin steht",
+          "installed": "Eingebaut",
+          "activated": "Aktiv",
+          "cancelled": "Storniert"
+        }
+      },
+      "plan": {
+        "name": "Plan",
+        "state": {
+          "own": "Eigene Regelung",
+          "setpoint": "Feste Leistung",
+          "self_consumption": "PV-Überschuss",
+          "local": "Eigene Regelung mit Grenzen"
+        }
+      },
+      "planned_power": {
+        "name": "Geplante Leistung"
+      },
+      "power_limit": {
+        "name": "Leistungsgrenze"
+      },
+      "output_limit": {
+        "name": "Abgabegrenze"
+      },
+      "reported_power": {
+        "name": "Gemeldete Leistung"
+      },
+      "reported_soc": {
+        "name": "Gemeldeter Ladestand"
+      },
+      "controlled_by": {
+        "name": "Gesteuert von",
+        "state": {
+          "schedule": "Nomos-Plan",
+          "local": "Gerät",
+          "customer": "Kunde",
+          "grid_operator": "Netzbetreiber",
+          "protection": "Schutzfunktion",
+          "unknown": "Unbekannt"
+        }
+      }
+    },
+    "binary_sensor": {
+      "steered": {
+        "name": "Von Nomos gesteuert"
+      },
+      "online": {
+        "name": "Erreichbar"
+      },
+      "car_connected": {
+        "name": "Auto angeschlossen"
       }
     }
   },
@@ -127,6 +201,9 @@
     },
     "request_failed": {
       "message": "Nomos hat die Anfrage abgelehnt: {error}"
+    },
+    "invoice_not_found": {
+      "message": "Rechnung {number} nicht gefunden."
     }
   },
   "services": {
@@ -151,6 +228,37 @@
           "description": "Optionale Notiz."
         }
       }
+    },
+    "download_invoice": {
+      "name": "Rechnung speichern",
+      "description": "Speichert eine Rechnung als PDF im Medienordner (Medien → Meine Medien → nomos).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Vertrag",
+          "description": "Der Nomos-Vertrag."
+        },
+        "invoice_number": {
+          "name": "Rechnungsnummer",
+          "description": "Leer lassen für die neueste Rechnung."
+        }
+      }
+    }
+  },
+  "device": {
+    "heat_pump": {
+      "name": "Wärmepumpe"
+    },
+    "wallbox": {
+      "name": "Wallbox"
+    },
+    "battery": {
+      "name": "Batterie"
+    },
+    "solar": {
+      "name": "PV-Anlage"
+    },
+    "inverter": {
+      "name": "Wechselrichter"
     }
   }
 }

@@ -19,13 +19,33 @@ Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., f�
 | **Nächster Preis** | Gesamtpreis des nächsten Intervalls |
 | **Niedrigster / höchster / durchschnittlicher Preis heute** | Über alle Intervalle von heute |
 | **Verbrauch gestern** | kWh, die dein Zähler gestern gemessen hat (nur Smart Meter) |
-| **Letzte Rechnung** | Betrag der neuesten Rechnung; Zeitraum, Verbrauch und Status als Attribute |
+| **Verbrauch diesen / letzten Monat** | kWh pro Kalendermonat aus den übernommenen Zählerdaten, bis Ende gestern (nur Smart Meter) |
+| **Kosten diesen / letzten Monat** | Was dieser Verbrauch zu deinem kWh-Preis gekostet hat, ohne monatliche Grundgebühr (nur Smart Meter) |
+| **Letzte Rechnung** | Betrag der neuesten Rechnung; Zeitraum, Verbrauch und Status als Attribute, dazu `invoices` mit allen Rechnungen |
+| **Zählerstand** | Der neueste Zählerstand bei Nomos (vom Netzbetreiber, geschätzt oder von dir gemeldet), die letzten Stände als Attribute |
+| **Smart-Meter-Bestellung** *(Diagnose)* | Stand der Smart-Meter-Bestellung, falls Nomos eine aufgegeben hat |
 | **Vertrag** *(Diagnose)* | ausstehend, aktiv oder beendet |
 | **Netzentgeltreduzierung Modul 1 / 2 / 3** *(Diagnose)* | Stand deines §14a-Antrags: nicht beantragt, beantragt, an Netzbetreiber weitergeleitet, abgelehnt, aktiv, beendet. Modul 2 ist standardmäßig deaktiviert, das nutzen wenige. |
 | **Statistik … consumption / … cost** | Stündlicher Verbrauch und seine Kosten fürs Energie-Dashboard (siehe unten) |
 | **Aktion: Zählerstand melden** | Zählerstand übermitteln, z. B. bei einem analogen Zähler |
+| **Aktion: Rechnung speichern** | Speichert eine Rechnung als PDF im Medienordner (*Medien → Meine Medien → nomos*); die neueste, wenn du keine Nummer angibst |
 
-Die Preise werden alle 15 Minuten geholt und wechseln genau zu Beginn jedes Intervalls. Verbrauch, Rechnungen und §14a stündlich.
+### Geräte
+
+Kennt Nomos Geräte deines Haushalts (Wärmepumpe, Wallbox, Batterie, PV-Anlage, Wechselrichter), bekommt jedes ein eigenes Gerät. Bei manchen Tarifen, z. B. mit thermondo intelligence, plant Nomos jede Viertelstunde, was sie tun:
+
+| Entität | Bedeutung |
+|---|---|
+| **Plan** | Was das Gerät gerade tut: *eigene Regelung* (kein Plan), *feste Leistung*, *PV-Überschuss* oder *eigene Regelung mit Grenzen*. Der Plan für heute und morgen steht in den Attributen. |
+| **Von Nomos gesteuert** | An, solange ein Nomos-Plan gilt |
+| **Geplante Leistung** | Die Leistung, die der Plan jetzt erwartet, in kW |
+| **Leistungsgrenze / Abgabegrenze** | Obergrenze für Bezug / Abgabe in dieser Viertelstunde, falls der Plan eine setzt |
+| **Gesteuert von**, **Erreichbar** *(Diagnose)* | Was das Gerät zuletzt an Nomos gemeldet hat |
+| **Gemeldete Leistung / Ladestand**, **Auto angeschlossen** | Ebenfalls an Nomos gemeldet; standardmäßig aus, deine eigenen Integrationen zeigen das live |
+
+Ob dein API-Schlüssel Geräte lesen darf, hängt vom Tarif ab; wenn nicht, tauchen sie einfach nicht auf.
+
+Die Preise werden alle 15 Minuten geholt und wechseln genau zu Beginn jedes Intervalls. Gerätepläne ebenfalls alle 15 Minuten; Verbrauch, Rechnungen, Zählerstände und §14a stündlich.
 
 ## Installation
 

@@ -1,9 +1,10 @@
-"""Polls prices every quarter hour; subscription, consumption, invoices and §14a hourly."""
+"""Polls prices and device plans every quarter hour; contract, consumption, invoices, §14a and devices hourly."""
 
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -15,9 +16,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import NomosAuthError, NomosClient, NomosError
-from .const import CONF_SUBSCRIPTION, DOMAIN, PRICE_INTERVAL, SLOW_INTERVAL
-from .statistics import async_import_usage
+from .api import NomosAuthError, NomosClient, NomosConnectionError, NomosError, NomosForbiddenError
+from .const import ASSET_TYPES, CONF_SUBSCRIPTION, DOMAIN, PRICE_INTERVAL, SLOW_INTERVAL
+from .statistics import MonthTotals, async_import_usage, async_month_totals
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -66,6 +67,13 @@ class NomosData:
     grid_fee_reductions: list[dict[str, Any]] = field(default_factory=list)
     usage_yesterday: float | None = None
     usage_updated: datetime | None = None
+    months: MonthTotals | None = None
+    meter_readings: list[dict[str, Any]] = field(default_factory=list)
+    meter_orders: list[dict[str, Any]] = field(default_factory=list)
+    assets: list[dict[str, Any]] = field(default_factory=list)
+    # asset id -> quarter-hour slots (timestamp parsed) and newest snapshot
+    schedules: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    snapshots: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def price_at(self, when: datetime) -> Price | None:
         return next((p for p in self.prices if p.start <= when < p.end), None)
@@ -74,9 +82,28 @@ class NomosData:
         return [p for p in self.prices if dt_util.as_local(p.start).date() == day]
 
     @property
-    def latest_invoice(self) -> dict[str, Any] | None:
+    def household(self) -> str | None:
+        hh = self.subscription.get("household")
+        return hh.get("id") if isinstance(hh, dict) else hh
+
+    @property
+    def billed_invoices(self) -> list[dict[str, Any]]:
+        """Invoices that count, newest first."""
         issued = [i for i in self.invoices if i.get("status") != "voided" and i.get("type") != "void"]
-        return max(issued, key=lambda i: (i.get("period_end") or "", i.get("issued_at") or ""), default=None)
+        return sorted(issued, key=lambda i: (i.get("period_end") or "", i.get("issued_at") or ""), reverse=True)
+
+    @property
+    def latest_invoice(self) -> dict[str, Any] | None:
+        return next(iter(self.billed_invoices), None)
+
+    @property
+    def latest_meter_reading(self) -> dict[str, Any] | None:
+        return max(self.meter_readings, key=lambda r: (r.get("timestamp") or "", r.get("created_at") or ""),
+                   default=None)
+
+    @property
+    def meter_order(self) -> dict[str, Any] | None:
+        return max(self.meter_orders, key=lambda o: o.get("created_at") or "", default=None)
 
     def grid_fee_status(self, module: str) -> str:
         """Status of the newest §14a request for a module, or 'none'."""
@@ -84,6 +111,13 @@ class NomosData:
         if not rows:
             return "none"
         return max(rows, key=lambda r: r.get("updated_at") or r.get("created_at") or "")["status"]
+
+    def slot_at(self, asset_id: str, when: datetime) -> dict[str, Any] | None:
+        """The planned quarter hour of an asset, None when the device runs on its own."""
+        for slot in self.schedules.get(asset_id, []):
+            if slot["start"] <= when < slot["start"] + timedelta(minutes=15):
+                return slot
+        return None
 
 
 class NomosCoordinator(DataUpdateCoordinator[NomosData]):
@@ -98,6 +132,7 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         )
         self.subscription_id: str = entry.data[CONF_SUBSCRIPTION]
         self._slow_at: datetime | None = None
+        self._missing: set[str] = set()
 
     async def _async_update_data(self) -> NomosData:
         now = dt_util.utcnow()
@@ -113,23 +148,67 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
                         raise
                     _LOGGER.warning("Could not update consumption, invoices or §14a: %s", err)
             prices = await self.client.prices(self.subscription_id, today, today + timedelta(days=1))
+            schedules, snapshots = await self._update_assets(data, today)
         except NomosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except NomosError as err:
             raise UpdateFailed(str(err)) from err
-        return NomosData(
-            subscription=data.subscription,
-            prices=parse_prices(prices),
-            invoices=data.invoices,
-            grid_fee_reductions=data.grid_fee_reductions,
-            usage_yesterday=data.usage_yesterday,
-            usage_updated=data.usage_updated,
-        )
+        months = data.months
+        if (data.subscription.get("meter") or {}).get("type") != "analog":
+            # Read every run: the import of the slow update is written by the recorder in the background.
+            months = await async_month_totals(self.hass, self.subscription_id, today)
+        return replace(data, prices=parse_prices(prices), schedules=schedules, snapshots=snapshots, months=months)
+
+    async def _optional(self, what: str, call: Callable[[], Awaitable[Any]], default: Any) -> Any:
+        """Data a key may not see or a tariff may not have: missing is not an error."""
+        try:
+            return await call()
+        except (NomosForbiddenError, NomosConnectionError) as err:
+            if what not in self._missing:
+                self._missing.add(what)
+                _LOGGER.info("No %s from Nomos (%s); the related entities stay empty", what, err)
+            return default
+
+    async def _update_assets(
+        self, data: NomosData, today: date
+    ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, dict[str, Any]]]:
+        """Plans and newest values of the devices, every quarter hour."""
+        if not data.assets or not data.household:
+            return {}, {}
+        schedules: dict[str, list[dict[str, Any]]] = {}
+        for asset in data.assets:
+            raw = await self._optional(
+                "device plans", lambda a=asset: self.client.asset_schedule(a["id"], today, today + timedelta(days=1)),
+                None,
+            )
+            if raw is None:
+                schedules[asset["id"]] = data.schedules.get(asset["id"], [])
+                continue
+            slots = []
+            for item in raw.get("items") or []:
+                start = dt_util.parse_datetime(item.get("timestamp") or "")
+                if start is not None:
+                    slots.append({**item, "start": start})
+            schedules[asset["id"]] = sorted(slots, key=lambda s: s["start"])
+        snapshots = await self._optional("device values", lambda: self.client.asset_snapshots(data.household), None)
+        latest = data.snapshots if snapshots is None else {s["asset"]: s for s in snapshots if s.get("asset")}
+        return schedules, latest
 
     async def _update_slow(self, data: NomosData, today: date) -> None:
         data.subscription = await self.client.subscription(self.subscription_id)
         data.invoices = await self.client.invoices(self.subscription_id)
         data.grid_fee_reductions = await self.client.grid_fee_reductions(self.subscription_id)
+        sub = self.subscription_id
+        data.meter_readings = await self._optional(
+            "meter readings", lambda: self.client.meter_readings(sub), data.meter_readings)
+        data.meter_orders = await self._optional(
+            "smart meter orders", lambda: self.client.meter_orders(sub), data.meter_orders)
+        if data.household:
+            assets = await self._optional("devices", lambda: self.client.assets(data.household), None)
+            if assets is not None:
+                data.assets = [
+                    a for a in assets if a.get("type") in ASSET_TYPES and a.get("status") != "decommissioned"
+                ]
         if (data.subscription.get("meter") or {}).get("type") == "analog":
             return
         yesterday = await self.client.usage(self.subscription_id, today - timedelta(days=1), today, "day")
