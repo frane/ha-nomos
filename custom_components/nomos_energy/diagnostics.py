@@ -35,4 +35,6 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: NomosCo
             a: [{**s, "start": s["start"].isoformat()} for s in slots[:8]] for a, slots in data.schedules.items()
         },
         "snapshots": data.snapshots,
+        # Data the key may not see or the tariff does not have
+        "not_available": sorted(entry.runtime_data.missing),
     }

@@ -132,7 +132,7 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         )
         self.subscription_id: str = entry.data[CONF_SUBSCRIPTION]
         self._slow_at: datetime | None = None
-        self._missing: set[str] = set()
+        self.missing: set[str] = set()
 
     async def _async_update_data(self) -> NomosData:
         now = dt_util.utcnow()
@@ -164,8 +164,8 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         try:
             return await call()
         except (NomosForbiddenError, NomosConnectionError) as err:
-            if what not in self._missing:
-                self._missing.add(what)
+            if what not in self.missing:
+                self.missing.add(what)
                 _LOGGER.info("No %s from Nomos (%s); the related entities stay empty", what, err)
             return default
 
