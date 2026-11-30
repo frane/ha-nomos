@@ -2,7 +2,7 @@
 
 **English** | [Deutsch](README.de.md)
 
-Your **Nomos** electricity tariff in Home Assistant: dynamic prices, metered consumption with cost in the energy dashboard, invoices and the status of your §14a grid fee reduction. Works with tariffs that run on Nomos, such as **thermondo dynamic** and **Svea Strom**.
+Your **Nomos** electricity tariff in Home Assistant: dynamic prices, metered consumption with cost in the energy dashboard, invoices and the status of your §14a grid fee reduction. Works with tariffs that run on Nomos, such as **thermondo dynamic**, **Svea Strom**, **COPPEN**, **Cloover** or **hansetherm**. If your customer portal says *powered by Nomos* or its address ends in `customerportal.energy`, it is one.
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=frane&repository=ha-nomos&category=integration)
 

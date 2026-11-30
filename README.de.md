@@ -2,7 +2,7 @@
 
 [English](README.md) | **Deutsch**
 
-Dein **Nomos**-Stromtarif in Home Assistant: dynamische Preise, gemessener Verbrauch mit Kosten im Energie-Dashboard, Rechnungen und der Stand deiner §14a-Netzentgeltreduzierung. Funktioniert mit Tarifen, die auf Nomos laufen, etwa **thermondo dynamic** und **Svea Strom**.
+Dein **Nomos**-Stromtarif in Home Assistant: dynamische Preise, gemessener Verbrauch mit Kosten im Energie-Dashboard, Rechnungen und der Stand deiner §14a-Netzentgeltreduzierung. Funktioniert mit Tarifen, die auf Nomos laufen, etwa **thermondo dynamic**, **Svea Strom**, **COPPEN**, **Cloover** oder **hansetherm**. Steht in deinem Kundenportal *powered by Nomos* oder endet seine Adresse auf `customerportal.energy`, gehört er dazu.
 
 [![Home Assistant öffnen und dieses Repository in HACS anzeigen.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=frane&repository=ha-nomos&category=integration)
 
