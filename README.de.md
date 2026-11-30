@@ -8,14 +8,22 @@ Dein **Nomos**-Stromtarif in Home Assistant: dynamische Preise, gemessener Verbr
 
 ## Was du bekommst
 
-| | |
+Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., für das jeweilige 15-Minuten-Intervall.
+
+| Entität | Bedeutung |
 |---|---|
-| **Preis** | Aktueller Preis in EUR/kWh inkl. MwSt., auch aufgeteilt in Energie, Netzentgelt, Steuern und Umlagen; nächster Preis; niedrigster, höchster und durchschnittlicher Preis heute. Der Preis-Sensor enthält alle Intervalle von heute und morgen für Diagramme. |
-| **Energie-Dashboard** | Dein gemessener Verbrauch und was er tatsächlich gekostet hat, Stunde für Stunde, als Statistik (nur Smart Meter, siehe unten) |
-| **Verbrauch gestern** | kWh (Smart Meter) |
-| **Letzte Rechnung** | Betrag, mit Zeitraum, Verbrauch und Status als Attribute |
-| **§14a-Netzentgeltreduzierung** | Stand von Modul 1, 2 und 3 (nicht beantragt, beantragt, an Netzbetreiber weitergeleitet, abgelehnt, aktiv, beendet), unter *Diagnose*; Modul 2 ist standardmäßig deaktiviert |
-| **Aktion** | *Zählerstand melden*, z. B. bei einem analogen Zähler |
+| **Strompreis** | Dein Gesamtpreis jetzt. Enthält `prices_today` und `prices_tomorrow` (jedes Intervall mit `start`, `end`, `price`) für Diagramme; die Preise für morgen kommen am frühen Nachmittag. |
+| **Preis Energie** | Der Strom selbst: Einkauf und Marge deines Anbieters |
+| **Preis Netzentgelt** | Der Anteil für den Netzbetreiber; mit §14a Modul 3 zu den günstigen Zeiten niedriger |
+| **Preis Steuern und Umlagen** | Stromsteuer, Umlagen und der Rest |
+| **Nächster Preis** | Gesamtpreis des nächsten Intervalls |
+| **Niedrigster / höchster / durchschnittlicher Preis heute** | Über alle Intervalle von heute |
+| **Verbrauch gestern** | kWh, die dein Zähler gestern gemessen hat (nur Smart Meter) |
+| **Letzte Rechnung** | Betrag der neuesten Rechnung; Zeitraum, Verbrauch und Status als Attribute |
+| **Vertrag** *(Diagnose)* | ausstehend, aktiv oder beendet |
+| **Netzentgeltreduzierung Modul 1 / 2 / 3** *(Diagnose)* | Stand deines §14a-Antrags: nicht beantragt, beantragt, an Netzbetreiber weitergeleitet, abgelehnt, aktiv, beendet. Modul 2 ist standardmäßig deaktiviert, das nutzen wenige. |
+| **Statistik … consumption / … cost** | Stündlicher Verbrauch und seine Kosten fürs Energie-Dashboard (siehe unten) |
+| **Aktion: Zählerstand melden** | Zählerstand übermitteln, z. B. bei einem analogen Zähler |
 
 Die Preise werden alle 15 Minuten geholt und wechseln genau zu Beginn jedes Intervalls. Verbrauch, Rechnungen und §14a stündlich.
 
@@ -50,7 +58,7 @@ Die Smart-Meter-Daten kommen einen Tag verspätet bei Nomos an. Statt eines Sens
 
 *Einstellungen → Dashboards → Energie → Netzbezug → Hinzufügen*: Statistik **… consumption** wählen und bei den Kosten **Entität mit den Gesamtkosten verwenden** → **… cost**.
 
-Bei der ersten Einrichtung werden die letzten 90 Tage übernommen. Werte kommen erst dazu, wenn sie endgültig sind.
+Bei der ersten Einrichtung werden die letzten 90 Tage übernommen. Vorläufige Werte kommen gleich mit; die letzten 7 Tage werden bei jedem Lauf neu übernommen, spätere Korrekturen ersetzen sie also.
 
 ## Preisdiagramm
 

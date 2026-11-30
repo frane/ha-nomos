@@ -2,8 +2,9 @@
 
 Smart meter data arrives a day late, so a sensor can't put it at the right hour.
 External statistics can: they appear in the energy dashboard as grid consumption
-with the actual cost, hour by hour. Only final values are imported; preliminary
-ones are picked up on a later run once they are final.
+with the actual cost, hour by hour. Preliminary values are imported too (some stay
+preliminary for good, and a gap would stall the dashboard); every run imports the
+last days again, so values corrected or finalised later replace them.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from homeassistant.components.recorder.models import (
 from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     get_last_statistics,
+    statistics_during_period,
 )
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import HomeAssistant
@@ -32,6 +34,7 @@ from .const import DOMAIN, HISTORY_DAYS
 _LOGGER = logging.getLogger(__name__)
 
 _CHUNK_DAYS = 14
+_RECHECK_DAYS = 7  # imported again on every run, so later corrections arrive
 
 
 def statistic_ids(subscription_id: str) -> tuple[str, str]:
@@ -49,40 +52,46 @@ async def _last(hass: HomeAssistant, statistic_id: str) -> tuple[datetime | None
     return dt_util.utc_from_timestamp(row["start"]), float(row.get("sum") or 0.0)
 
 
+async def _sum_before(hass: HomeAssistant, statistic_id: str, hour: datetime) -> float:
+    """The running sum up to (excluding) the given hour, 0 before the first row."""
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, hour - timedelta(days=31), hour,
+        {statistic_id}, "hour", None, {"sum"},
+    )
+    found = rows.get(statistic_id) or []
+    return float(found[-1].get("sum") or 0.0) if found else 0.0
+
+
 async def async_import_usage(
     hass: HomeAssistant, client: NomosClient, subscription_id: str, today: date, title: str, feed_in: bool = False
 ) -> None:
     energy_id, cost_id = statistic_ids(subscription_id)
-    last_start, energy_sum = await _last(hass, energy_id)
-    _, cost_sum = await _last(hass, cost_id)
+    last_start, _ = await _last(hass, energy_id)
 
+    recheck = dt_util.start_of_local_day(today - timedelta(days=_RECHECK_DAYS))
     if last_start is None:
-        start_day = today - timedelta(days=HISTORY_DAYS)
+        first_hour = dt_util.start_of_local_day(today - timedelta(days=HISTORY_DAYS))
+        energy_sum = cost_sum = 0.0
     else:
-        start_day = dt_util.as_local(last_start + timedelta(hours=1)).date()
-    first_hour = last_start + timedelta(hours=1) if last_start else None
+        first_hour = min(last_start + timedelta(hours=1), recheck)
+        energy_sum = await _sum_before(hass, energy_id, first_hour)
+        cost_sum = await _sum_before(hass, cost_id, first_hour)
 
     energy_rows: list[StatisticData] = []
     cost_rows: list[StatisticData] = []
-    day = start_day
+    day = dt_util.as_local(first_hour).date()
     while day < today:
         end = min(day + timedelta(days=_CHUNK_DAYS), today)
         usage = await client.usage(subscription_id, day, end, "15min")
         prices = await client.prices(subscription_id, day, end - timedelta(days=1))
         hours = _hourly(usage.get("data") or [], prices.get("items") or [])
-        complete = True
-        for hour, (kwh, eur, final) in sorted(hours.items()):
-            if first_hour and hour < first_hour:
+        for hour, (kwh, eur, _final) in sorted(hours.items()):
+            if hour < first_hour:
                 continue
-            if not final:
-                complete = False
-                break
             energy_sum += kwh
             cost_sum += eur
             energy_rows.append(StatisticData(start=hour, state=kwh, sum=round(energy_sum, 4)))
             cost_rows.append(StatisticData(start=hour, state=eur, sum=round(cost_sum, 4)))
-        if not complete:
-            break
         day = end
 
     if not energy_rows:
@@ -96,7 +105,8 @@ async def async_import_usage(
         mean_type=StatisticMeanType.NONE, has_sum=True, name=f"{title} {'compensation' if feed_in else 'cost'}",
         source=DOMAIN, statistic_id=cost_id, unit_class=None, unit_of_measurement="EUR",
     ), cost_rows)
-    _LOGGER.debug("Imported %s hours of consumption up to %s", len(energy_rows), energy_rows[-1]["start"])
+    _LOGGER.debug("Imported %s hours of consumption from %s to %s",
+                  len(energy_rows), energy_rows[0]["start"], energy_rows[-1]["start"])
 
 
 def _hourly(

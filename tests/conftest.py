@@ -61,6 +61,7 @@ class FakeNomos:
         self.secret = SECRET
         self.read_only = True
         self.preliminary_from: date | None = None  # usage from this local day on is preliminary
+        self.preliminary_days: set[date] = set()  # single days that stay preliminary
         self.readings: list[dict] = []
         self.calls: list[str] = []
 
@@ -117,9 +118,11 @@ class FakeNomos:
         stop = _utc(end)
         rows = []
         while t < stop:
-            final = self.preliminary_from is None or t.astimezone(BERLIN).date() < self.preliminary_from
+            local_day = t.astimezone(BERLIN).date()
+            final = (self.preliminary_from is None or local_day < self.preliminary_from) \
+                and local_day not in self.preliminary_days
             rows.append({"start": t.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
-                         "usage": usage_kwh(t), "type": "final" if final else "preliminary"})
+                         "usage": usage_kwh(t) if final else 0.2, "type": "final" if final else "preliminary"})
             t += timedelta(minutes=15)
         if resolution == "day":
             days: dict[str, dict] = {}

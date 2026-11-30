@@ -123,22 +123,32 @@ async def _last(hass, statistic_id):
 
 @pytest.mark.freeze_time(NOW)
 async def test_statistics(hass, nomos, entry, freezer):
-    nomos.preliminary_from = date(2026, 11, 29)  # yesterday not final yet
+    nomos.preliminary_from = date(2026, 11, 29)  # yesterday not final yet: 0.8 instead of 1 kWh per hour
     await _setup(hass, entry)
     await async_wait_recording_done(hass)
     energy_id, cost_id = statistic_ids(SUB)
     energy, cost = await _last(hass, energy_id), await _last(hass, cost_id)
-    # 1 Sept .. 28 Nov local: 89 days, one with 25 hours (end of summer time on 25 Oct)
-    assert energy["sum"] == pytest.approx(89 * 24 + 1)
-    assert cost["sum"] == pytest.approx(89 * 9.96 + 0.32)
-    assert datetime.fromtimestamp(energy["start"], UTC).isoformat() == "2026-11-28T22:00:00+00:00"  # 23:00 local
-    # the next day the 29th is final: the sums continue, nothing is imported twice
+    # 1 Sept .. 29 Nov local: 90 days, one with 25 hours (end of summer time on 25 Oct)
+    assert energy["sum"] == pytest.approx(89 * 24 + 1 + 24 * 0.8)
+    assert cost["sum"] == pytest.approx(89 * 9.96 + 0.32 + 9.96 * 0.8)
+    assert datetime.fromtimestamp(energy["start"], UTC).isoformat() == "2026-11-29T22:00:00+00:00"  # 23:00 local
+    # later the 29th is final: it replaces the preliminary values, nothing is counted twice
     nomos.preliminary_from = None
     freezer.move_to("2026-11-30 10:20:00+00:00")
     await entry.runtime_data.async_refresh()
     await async_wait_recording_done(hass)
     assert (await _last(hass, energy_id))["sum"] == pytest.approx(90 * 24 + 1)
     assert (await _last(hass, cost_id))["sum"] == pytest.approx(90 * 9.96 + 0.32)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_statistics_continue_past_a_preliminary_day(hass, nomos, entry):
+    nomos.preliminary_days = {date(2026, 9, 17)}  # stays preliminary for good
+    await _setup(hass, entry)
+    await async_wait_recording_done(hass)
+    energy = await _last(hass, statistic_ids(SUB)[0])
+    assert energy["sum"] == pytest.approx(89 * 24 + 1 + 24 * 0.8)
+    assert datetime.fromtimestamp(energy["start"], UTC).isoformat() == "2026-11-29T22:00:00+00:00"
 
 
 @pytest.mark.freeze_time(NOW)

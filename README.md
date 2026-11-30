@@ -8,16 +8,24 @@ Your **Nomos** electricity tariff in Home Assistant: dynamic prices, metered con
 
 ## What you get
 
-| | |
-|---|---|
-| **Price** | Current price in EUR/kWh incl. VAT, also split into energy, grid fee, taxes and levies; next price; lowest, highest and average price today. The price sensor carries all intervals of today and tomorrow for charts. |
-| **Energy dashboard** | Your metered consumption and its actual cost, hour by hour, as statistics (smart meter only, see below) |
-| **Consumption yesterday** | kWh (smart meter) |
-| **Last invoice** | Amount, with period, consumption and status as attributes |
-| **§14a grid fee reduction** | Status of module 1, 2 and 3 (not requested, requested, sent to grid operator, rejected, active, ended), under *Diagnostic*; module 2 is disabled by default |
-| **Action** | *Submit meter reading*, e.g. for an analog meter |
+All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-minute interval they belong to.
 
-Prices update every 15 minutes and switch exactly at the start of each interval. Consumption, invoices and §14a are fetched hourly.
+| Entity | What it means |
+|---|---|
+| **Price** | Your total price right now. Carries `prices_today` and `prices_tomorrow` (every interval with `start`, `end`, `price`) for charts; tomorrow's prices appear in the early afternoon. |
+| **Price energy** | The electricity itself: energy purchase and your supplier's margin |
+| **Price grid fee** | The part that goes to the grid operator; lower with §14a module 3 at the cheap times |
+| **Price taxes and levies** | Electricity tax, levies and the rest |
+| **Next price** | Total price of the next interval |
+| **Lowest / highest / average price today** | Over all intervals of today |
+| **Consumption yesterday** | kWh your meter recorded yesterday (smart meter only) |
+| **Last invoice** | Amount of the newest invoice; period, consumption and status as attributes |
+| **Contract** *(diagnostic)* | pending, active or ended |
+| **Grid fee reduction module 1 / 2 / 3** *(diagnostic)* | Where your §14a application stands: not requested, requested, sent to grid operator, rejected, active, ended. Module 2 is disabled by default, few people use it. |
+| **Statistics … consumption / … cost** | Hourly consumption and its cost for the energy dashboard (see below) |
+| **Action: Submit meter reading** | Report a reading, e.g. for an analog meter |
+
+Prices are fetched every 15 minutes and switch exactly at the start of each interval. Consumption, invoices and §14a are fetched hourly.
 
 ## Installation
 
@@ -50,7 +58,7 @@ The smart meter data reaches Nomos a day late. Instead of a sensor that would pu
 
 *Settings → Dashboards → Energy → Grid consumption → Add*: choose the statistic **… consumption**, and under costs **Use an entity tracking the total costs** → **… cost**.
 
-On first setup the last 90 days are imported. Values are only imported once final.
+On first setup the last 90 days are imported. Values Nomos still marks as preliminary are imported too; the last 7 days are imported again on every run, so later corrections replace them.
 
 ## Price chart
 
