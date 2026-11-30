@@ -86,6 +86,8 @@ Die Smart-Meter-Daten kommen einen Tag verspätet bei Nomos an. Statt eines Sens
 
 *Einstellungen → Dashboards → Energie → Netzbezug → Hinzufügen*: Statistik **… consumption** wählen und bei den Kosten **Entität mit den Gesamtkosten verwenden** → **… cost**.
 
+**Live statt einen Tag später:** Hast du einen eigenen Zähler am Netzanschluss (z. B. einen Shelly Pro 3EM hinter dem Stromzähler oder deinen Wechselrichter), nimm ihn als Netzbezug und wähle **Entität mit dem aktuellen Preis verwenden** → **… Strompreis**. Home Assistant rechnet die Kosten dann live zu deinem dynamischen Preis, Viertelstunde für Viertelstunde. Entweder das oder die Statistik oben, nicht beides.
+
 Bei der ersten Einrichtung werden die letzten 90 Tage übernommen. Vorläufige Werte kommen gleich mit; die letzten 7 Tage werden bei jedem Lauf neu übernommen, spätere Korrekturen ersetzen sie also.
 
 ## Diagramme

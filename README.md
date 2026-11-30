@@ -86,6 +86,8 @@ The smart meter data reaches Nomos a day late. Instead of a sensor that would pu
 
 *Settings → Dashboards → Energy → Grid consumption → Add*: choose the statistic **… consumption**, and under costs **Use an entity tracking the total costs** → **… cost**.
 
+**Live instead of a day late:** if you have your own meter for the grid connection (e.g. a Shelly Pro 3EM behind the utility meter, or your inverter), use it as grid consumption and pick **Use an entity with current price** → **… Price**. Home Assistant then counts the cost live at your dynamic price, quarter hour by quarter hour. Use either this or the statistics above, not both.
+
 On first setup the last 90 days are imported. Values Nomos still marks as preliminary are imported too; the last 7 days are imported again on every run, so later corrections replace them.
 
 ## Charts
