@@ -122,6 +122,7 @@ async def test_month_totals(hass, nomos, entry):
     assert float(_state(hass, p + "consumption_last_month").state) == pytest.approx(31 * 24 + 1)
     assert float(_state(hass, p + "cost_this_month").state) == pytest.approx(29 * 9.96)
     assert float(_state(hass, p + "cost_last_month").state) == pytest.approx(31 * 9.96 + 0.32)
+    assert float(_state(hass, p + "average_price_paid_this_month").state) == pytest.approx(9.96 / 24, abs=1e-4)
     # 29 of 30 days done
     forecast = float(_state(hass, p + "consumption_forecast_this_month").state)
     assert forecast == pytest.approx(29 * 24 * 30 / 29, abs=0.01)

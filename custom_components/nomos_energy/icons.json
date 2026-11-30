@@ -87,6 +87,12 @@
       },
       "estimated_usage": {
         "default": "mdi:calendar-range"
+      },
+      "price_paid_this_month": {
+        "default": "mdi:scale-balance"
+      },
+      "price_paid_last_month": {
+        "default": "mdi:scale-balance"
       }
     },
     "binary_sensor": {

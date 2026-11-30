@@ -21,6 +21,7 @@ Alle Preise sind das, was du tats채chlich pro kWh zahlst, in EUR inkl. MwSt., f�
 | **Verbrauch gestern** | kWh, die dein Z채hler gestern gemessen hat (nur Smart Meter) |
 | **Verbrauch diesen / letzten Monat** | kWh pro Kalendermonat aus den 체bernommenen Z채hlerdaten, bis Ende gestern (nur Smart Meter) |
 | **Kosten diesen / letzten Monat** | Was dieser Verbrauch zu deinem kWh-Preis gekostet hat, ohne monatliche Grundgeb체hr (nur Smart Meter) |
+| **Bezahlter Durchschnittspreis diesen / letzten Monat** | Kosten geteilt durch Verbrauch: was eine kWh dich im Schnitt gekostet hat, gewichtet danach, wann du sie verbraucht hast |
 | **Verbrauch / Kosten Prognose diesen Monat** | Der Monat bis jetzt, hochgerechnet auf den ganzen Monat |
 | **Erwarteter Jahresverbrauch** *(Diagnose)* | Der Jahresverbrauch aus deinem Vertrag |
 | **Letzte Rechnung** | Betrag der neuesten Rechnung; Zeitraum, Verbrauch und Status als Attribute, dazu `invoices` mit allen Rechnungen |

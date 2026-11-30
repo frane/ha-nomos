@@ -187,6 +187,12 @@
       },
       "estimated_usage": {
         "name": "Erwarteter Jahresverbrauch"
+      },
+      "price_paid_this_month": {
+        "name": "Bezahlter Durchschnittspreis diesen Monat"
+      },
+      "price_paid_last_month": {
+        "name": "Bezahlter Durchschnittspreis letzten Monat"
       }
     },
     "binary_sensor": {

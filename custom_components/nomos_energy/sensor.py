@@ -83,6 +83,14 @@ def _month(attr: str) -> Callable[[NomosData], float | None]:
     return lambda d: getattr(d.months, attr) if d.months else None
 
 
+def _paid(data: NomosData, period: str) -> float | None:
+    """What a kWh cost on average, weighted by when it was used."""
+    if not data.months:
+        return None
+    kwh, eur = getattr(data.months, f"{period}_kwh"), getattr(data.months, f"{period}_eur")
+    return round(eur / kwh, 4) if kwh and eur is not None else None
+
+
 def _month_attributes(data: NomosData) -> dict[str, Any] | None:
     if not data.months or not data.months.until:
         return None
@@ -153,6 +161,13 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
                {"device_class": SensorDeviceClass.MONETARY, "native_unit_of_measurement": "EUR"}),
         )
         for kind in ("usage", "cost") for period in ("this_month", "last_month")
+    ),
+    *(
+        _price(
+            f"price_paid_{period}", lambda d, p=period: _paid(d, p),
+            attributes=_month_attributes, smart_meter_only=True,
+        )
+        for period in ("this_month", "last_month")
     ),
     NomosSensorDescription(
         key="usage_month_forecast", attributes=_month_attributes, smart_meter_only=True,
