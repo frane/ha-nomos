@@ -1,0 +1,181 @@
+"""Config flow, entities, statistics, reauth and the meter reading action."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+
+import pytest
+from homeassistant import config_entries
+from homeassistant.components.recorder.statistics import get_last_statistics
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_CLIENT_ID, CONF_CLIENT_SECRET
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
+
+from custom_components.nomos_energy.const import CONF_SUBSCRIPTION, DOMAIN
+from custom_components.nomos_energy.diagnostics import async_get_config_entry_diagnostics
+from custom_components.nomos_energy.statistics import statistic_ids
+
+from .conftest import CLIENT_ID, SECRET, SUB, SUBSCRIPTION
+
+NOW = "2026-11-30 09:07:00+00:00"  # 10:07 in Berlin
+
+
+def _state(hass, entity_id):
+    st = hass.states.get(entity_id)
+    assert st is not None, f"{entity_id} missing; have {sorted(hass.states.async_entity_ids())}"
+    return st
+
+
+async def _setup(hass, entry):
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def _key_step(hass, secret=SECRET):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+    return await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CLIENT_ID: f" {CLIENT_ID} ", CONF_CLIENT_SECRET: secret})
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_config_flow(hass, nomos):
+    result = await _key_step(hass)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "thermondo · Musterstraße 1"
+    assert result["data"] == {CONF_CLIENT_ID: CLIENT_ID, CONF_CLIENT_SECRET: SECRET, CONF_SUBSCRIPTION: SUB}
+    assert result["result"].unique_id == SUB
+
+
+async def test_config_flow_wrong_key(hass, nomos):
+    result = await _key_step(hass, "wrong")
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_config_flow_unreachable(hass, socket_enabled, monkeypatch):
+    from custom_components.nomos_energy import api
+    monkeypatch.setattr(api, "API_BASE", "http://127.0.0.1:1")
+    monkeypatch.setattr(api, "_RETRIES", 0)
+    result = await _key_step(hass)
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_config_flow_picks_one_of_several_contracts(hass, nomos):
+    feed_in = {**SUBSCRIPTION, "id": "sub_feedin", "type": "feed_in"}
+    nomos.subscriptions.append({**nomos.subscriptions[0], "id": "sub_feedin", "type": "feed_in"})
+    nomos.subscriptions.append({**nomos.subscriptions[0], "id": "sub_old", "status": "ended"})
+    nomos.details["sub_feedin"] = feed_in
+    result = await _key_step(hass)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "subscription"
+    options = result["data_schema"].schema[CONF_SUBSCRIPTION].config["options"]
+    assert [o["label"] for o in options] == ["thermondo · Musterstraße 1", "thermondo · Musterstraße 1 (feed-in)"]
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_SUBSCRIPTION: "sub_feedin"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_SUBSCRIPTION] == "sub_feedin"
+
+
+async def test_config_flow_once_per_contract(hass, nomos, entry):
+    result = await _key_step(hass)
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_entities(hass, nomos, entry):
+    await _setup(hass, entry)
+    price = _state(hass, "sensor.thermondo_musterstrasse_1_price")
+    assert float(price.state) == 0.40  # 10:00 local
+    assert price.attributes["unit_of_measurement"] == "EUR/kWh"
+    assert len(price.attributes["prices_today"]) == 96
+    assert len(price.attributes["prices_tomorrow"]) == 96
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_energy").state) == 0.20
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_grid_fee").state) == 0.12
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_taxes_and_levies").state) == 0.08
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_lowest_price_today").state) == 0.30
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_highest_price_today").state) == 0.53
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_average_price_today").state) == 0.415
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_consumption_yesterday").state) == 24
+    invoice = _state(hass, "sensor.thermondo_musterstrasse_1_last_invoice")
+    assert float(invoice.state) == 218.4 and invoice.attributes["invoice_number"] == "A-002"
+    assert _state(hass, "sensor.thermondo_musterstrasse_1_grid_fee_reduction_module_1").state == "ordered"
+    assert _state(hass, "sensor.thermondo_musterstrasse_1_grid_fee_reduction_module_3").state == "none"
+    assert _state(hass, "sensor.thermondo_musterstrasse_1_contract").state == "active"
+
+
+async def test_price_follows_the_clock(hass, nomos, entry, freezer):
+    freezer.move_to("2026-11-30 09:59:30+00:00")  # 10:59 local
+    await _setup(hass, entry)
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price").state) == 0.40
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_next_price").state) == 0.41
+    freezer.move_to("2026-11-30 10:00:02+00:00")
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price").state) == 0.41
+
+
+async def _last(hass, statistic_id):
+    rows = await hass.async_add_executor_job(get_last_statistics, hass, 1, statistic_id, True, {"sum", "state"})
+    return rows[statistic_id][0]
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_statistics(hass, nomos, entry, freezer):
+    nomos.preliminary_from = date(2026, 11, 29)  # yesterday not final yet
+    await _setup(hass, entry)
+    await async_wait_recording_done(hass)
+    energy_id, cost_id = statistic_ids(SUB)
+    energy, cost = await _last(hass, energy_id), await _last(hass, cost_id)
+    # 1 Sept .. 28 Nov local: 89 days, one with 25 hours (end of summer time on 25 Oct)
+    assert energy["sum"] == pytest.approx(89 * 24 + 1)
+    assert cost["sum"] == pytest.approx(89 * 9.96 + 0.32)
+    assert datetime.fromtimestamp(energy["start"], UTC).isoformat() == "2026-11-28T22:00:00+00:00"  # 23:00 local
+    # the next day the 29th is final: the sums continue, nothing is imported twice
+    nomos.preliminary_from = None
+    freezer.move_to("2026-11-30 10:20:00+00:00")
+    await entry.runtime_data.async_refresh()
+    await async_wait_recording_done(hass)
+    assert (await _last(hass, energy_id))["sum"] == pytest.approx(90 * 24 + 1)
+    assert (await _last(hass, cost_id))["sum"] == pytest.approx(90 * 9.96 + 0.32)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_reauth(hass, nomos, entry):
+    await _setup(hass, entry)
+    nomos.secret = "rotated"
+    entry.runtime_data._slow_at = None
+    entry.runtime_data.client._token = None
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    flows = hass.config_entries.flow.async_progress()
+    assert [f["context"]["source"] for f in flows] == ["reauth"]
+    result = await hass.config_entries.flow.async_configure(
+        flows[0]["flow_id"], {CONF_CLIENT_ID: CLIENT_ID, CONF_CLIENT_SECRET: "rotated"})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
+    assert entry.data[CONF_CLIENT_SECRET] == "rotated"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_submit_meter_reading(hass, nomos, entry):
+    await _setup(hass, entry)
+    call = {"config_entry_id": entry.entry_id, "value": 12345.6, "timestamp": "2026-11-30 08:00:00"}
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "submit_meter_reading", call, blocking=True)
+    assert err.value.translation_key == "read_only_key"
+    nomos.read_only = False
+    result = await hass.services.async_call(
+        DOMAIN, "submit_meter_reading", call, blocking=True, return_response=True)
+    assert nomos.readings == [{"subscription": SUB, "value": 12345.6, "timestamp": "2026-11-30T07:00:00.000Z"}]
+    assert result["id"] == "mr_1"
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_diagnostics_hide_personal_data(hass, nomos, entry):
+    await _setup(hass, entry)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    text = str(diag)
+    for secret in (SECRET, CLIENT_ID, "Mustermann", "max@example.com", "DE00123", "Musterstraße", "50000000001"):
+        assert secret not in text
+    assert diag["grid_fee_reductions"][1]["status"] == "ordered"

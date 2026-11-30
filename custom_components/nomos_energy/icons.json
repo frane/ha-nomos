@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "sensor": {
+      "price": {"default": "mdi:currency-eur"},
+      "price_electricity": {"default": "mdi:transmission-tower"},
+      "price_grid": {"default": "mdi:transmission-tower-export"},
+      "price_levies": {"default": "mdi:bank"},
+      "price_next": {"default": "mdi:clock-end"},
+      "price_min_today": {"default": "mdi:arrow-collapse-down"},
+      "price_max_today": {"default": "mdi:arrow-collapse-up"},
+      "price_avg_today": {"default": "mdi:chart-bell-curve"},
+      "usage_yesterday": {"default": "mdi:lightning-bolt"},
+      "last_invoice": {"default": "mdi:file-document-outline"},
+      "grid_fee_module_1": {"default": "mdi:sale"},
+      "grid_fee_module_2": {"default": "mdi:sale"},
+      "grid_fee_module_3": {"default": "mdi:clock-time-four-outline"},
+      "subscription_status": {"default": "mdi:file-sign"}
+    }
+  },
+  "services": {
+    "submit_meter_reading": {"service": "mdi:counter"}
+  }
+}

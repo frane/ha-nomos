@@ -1,0 +1,13 @@
+{
+  "domain": "nomos_energy",
+  "name": "Nomos Energy",
+  "codeowners": ["@frane"],
+  "config_flow": true,
+  "dependencies": ["recorder"],
+  "documentation": "https://github.com/frane/ha-nomos",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/frane/ha-nomos/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

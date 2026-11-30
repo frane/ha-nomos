@@ -1,0 +1,156 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nomos Energy",
+        "description": "Create an API key in the customer portal of your tariff (e.g. thermondo dynamic: Profile → API access). Read-only is enough unless you want to submit meter readings.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client secret"
+        },
+        "data_description": {
+          "client_id": "Shown when you create the API key.",
+          "client_secret": "Shown only once when you create the API key."
+        }
+      },
+      "subscription": {
+        "title": "Choose the contract",
+        "data": {
+          "subscription": "Contract"
+        }
+      },
+      "reauth_confirm": {
+        "title": "API key refused",
+        "description": "The API key no longer works. Create a new one in the customer portal and enter it here.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client secret"
+        },
+        "data_description": {
+          "client_id": "Shown when you create the API key.",
+          "client_secret": "Shown only once when you create the API key."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Client ID or secret is wrong.",
+      "cannot_connect": "Nomos could not be reached.",
+      "no_subscription": "This key has no contract.",
+      "wrong_subscription": "This key belongs to a different contract."
+    },
+    "abort": {
+      "already_configured": "This contract is already set up.",
+      "reauth_successful": "The new API key works."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": {
+        "name": "Price"
+      },
+      "price_electricity": {
+        "name": "Price energy"
+      },
+      "price_grid": {
+        "name": "Price grid fee"
+      },
+      "price_levies": {
+        "name": "Price taxes and levies"
+      },
+      "price_next": {
+        "name": "Next price"
+      },
+      "price_min_today": {
+        "name": "Lowest price today"
+      },
+      "price_max_today": {
+        "name": "Highest price today"
+      },
+      "price_avg_today": {
+        "name": "Average price today"
+      },
+      "usage_yesterday": {
+        "name": "Consumption yesterday"
+      },
+      "last_invoice": {
+        "name": "Last invoice"
+      },
+      "grid_fee_module_1": {
+        "name": "Grid fee reduction module 1",
+        "state": {
+          "none": "Not requested",
+          "intended": "Requested",
+          "ordered": "Sent to grid operator",
+          "rejected": "Rejected",
+          "activated": "Active",
+          "ended": "Ended"
+        }
+      },
+      "grid_fee_module_2": {
+        "name": "Grid fee reduction module 2",
+        "state": {
+          "none": "Not requested",
+          "intended": "Requested",
+          "ordered": "Sent to grid operator",
+          "rejected": "Rejected",
+          "activated": "Active",
+          "ended": "Ended"
+        }
+      },
+      "grid_fee_module_3": {
+        "name": "Grid fee reduction module 3",
+        "state": {
+          "none": "Not requested",
+          "intended": "Requested",
+          "ordered": "Sent to grid operator",
+          "rejected": "Rejected",
+          "activated": "Active",
+          "ended": "Ended"
+        }
+      },
+      "subscription_status": {
+        "name": "Contract",
+        "state": {
+          "pending": "Pending",
+          "active": "Active",
+          "ended": "Ended"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_loaded": {
+      "message": "This Nomos contract is not set up or not loaded."
+    },
+    "read_only_key": {
+      "message": "The API key is read-only. Create a key with write access to submit meter readings."
+    },
+    "request_failed": {
+      "message": "Nomos refused the request: {error}"
+    }
+  },
+  "services": {
+    "submit_meter_reading": {
+      "name": "Submit meter reading",
+      "description": "Reports a meter reading to Nomos, e.g. for an analog meter.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Contract",
+          "description": "The Nomos contract."
+        },
+        "value": {
+          "name": "Reading",
+          "description": "Meter reading in kWh."
+        },
+        "timestamp": {
+          "name": "Time",
+          "description": "When it was read. Default: now."
+        },
+        "message": {
+          "name": "Note",
+          "description": "Optional note."
+        }
+      }
+    }
+  }
+}

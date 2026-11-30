@@ -1,0 +1,156 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nomos Energy",
+        "description": "Leg im Kundenportal deines Tarifs einen API-Schlüssel an (z. B. thermondo dynamic: Profil → API-Zugriff). „Nur lesen“ reicht, außer du willst Zählerstände melden.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        },
+        "data_description": {
+          "client_id": "Wird beim Erstellen des API-Schlüssels angezeigt.",
+          "client_secret": "Wird nur einmal beim Erstellen des API-Schlüssels angezeigt."
+        }
+      },
+      "subscription": {
+        "title": "Vertrag wählen",
+        "data": {
+          "subscription": "Vertrag"
+        }
+      },
+      "reauth_confirm": {
+        "title": "API-Schlüssel abgelehnt",
+        "description": "Der API-Schlüssel funktioniert nicht mehr. Leg im Kundenportal einen neuen an und trag ihn hier ein.",
+        "data": {
+          "client_id": "Client ID",
+          "client_secret": "Client Secret"
+        },
+        "data_description": {
+          "client_id": "Wird beim Erstellen des API-Schlüssels angezeigt.",
+          "client_secret": "Wird nur einmal beim Erstellen des API-Schlüssels angezeigt."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Client ID oder Secret ist falsch.",
+      "cannot_connect": "Nomos ist nicht erreichbar.",
+      "no_subscription": "Zu diesem Schlüssel gibt es keinen Vertrag.",
+      "wrong_subscription": "Dieser Schlüssel gehört zu einem anderen Vertrag."
+    },
+    "abort": {
+      "already_configured": "Dieser Vertrag ist schon eingerichtet.",
+      "reauth_successful": "Der neue API-Schlüssel funktioniert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "price": {
+        "name": "Strompreis"
+      },
+      "price_electricity": {
+        "name": "Preis Energie"
+      },
+      "price_grid": {
+        "name": "Preis Netzentgelt"
+      },
+      "price_levies": {
+        "name": "Preis Steuern und Umlagen"
+      },
+      "price_next": {
+        "name": "Nächster Preis"
+      },
+      "price_min_today": {
+        "name": "Niedrigster Preis heute"
+      },
+      "price_max_today": {
+        "name": "Höchster Preis heute"
+      },
+      "price_avg_today": {
+        "name": "Durchschnittspreis heute"
+      },
+      "usage_yesterday": {
+        "name": "Verbrauch gestern"
+      },
+      "last_invoice": {
+        "name": "Letzte Rechnung"
+      },
+      "grid_fee_module_1": {
+        "name": "Netzentgeltreduzierung Modul 1",
+        "state": {
+          "none": "Nicht beantragt",
+          "intended": "Beantragt",
+          "ordered": "An Netzbetreiber weitergeleitet",
+          "rejected": "Abgelehnt",
+          "activated": "Aktiv",
+          "ended": "Beendet"
+        }
+      },
+      "grid_fee_module_2": {
+        "name": "Netzentgeltreduzierung Modul 2",
+        "state": {
+          "none": "Nicht beantragt",
+          "intended": "Beantragt",
+          "ordered": "An Netzbetreiber weitergeleitet",
+          "rejected": "Abgelehnt",
+          "activated": "Aktiv",
+          "ended": "Beendet"
+        }
+      },
+      "grid_fee_module_3": {
+        "name": "Netzentgeltreduzierung Modul 3",
+        "state": {
+          "none": "Nicht beantragt",
+          "intended": "Beantragt",
+          "ordered": "An Netzbetreiber weitergeleitet",
+          "rejected": "Abgelehnt",
+          "activated": "Aktiv",
+          "ended": "Beendet"
+        }
+      },
+      "subscription_status": {
+        "name": "Vertrag",
+        "state": {
+          "pending": "In Bearbeitung",
+          "active": "Aktiv",
+          "ended": "Beendet"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_loaded": {
+      "message": "Dieser Nomos-Vertrag ist nicht eingerichtet oder nicht geladen."
+    },
+    "read_only_key": {
+      "message": "Der API-Schlüssel ist nur lesend. Für Zählerstände brauchst du einen Schlüssel mit Schreibrecht."
+    },
+    "request_failed": {
+      "message": "Nomos hat die Anfrage abgelehnt: {error}"
+    }
+  },
+  "services": {
+    "submit_meter_reading": {
+      "name": "Zählerstand melden",
+      "description": "Meldet Nomos einen Zählerstand, z. B. bei einem analogen Zähler.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Vertrag",
+          "description": "Der Nomos-Vertrag."
+        },
+        "value": {
+          "name": "Zählerstand",
+          "description": "Zählerstand in kWh."
+        },
+        "timestamp": {
+          "name": "Zeitpunkt",
+          "description": "Wann abgelesen wurde. Standard: jetzt."
+        },
+        "message": {
+          "name": "Notiz",
+          "description": "Optionale Notiz."
+        }
+      }
+    }
+  }
+}
