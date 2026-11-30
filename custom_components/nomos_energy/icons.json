@@ -78,6 +78,15 @@
       },
       "controlled_by": {
         "default": "mdi:account-cog"
+      },
+      "usage_month_forecast": {
+        "default": "mdi:chart-timeline-variant"
+      },
+      "cost_month_forecast": {
+        "default": "mdi:cash-fast"
+      },
+      "estimated_usage": {
+        "default": "mdi:calendar-range"
       }
     },
     "binary_sensor": {
@@ -95,6 +104,18 @@
     },
     "download_invoice": {
       "service": "mdi:file-download-outline"
+    },
+    "get_prices": {
+      "service": "mdi:chart-bar"
+    },
+    "get_usage": {
+      "service": "mdi:chart-areaspline"
+    },
+    "get_invoices": {
+      "service": "mdi:file-document-multiple-outline"
+    },
+    "get_meter_readings": {
+      "service": "mdi:counter"
     }
   }
 }

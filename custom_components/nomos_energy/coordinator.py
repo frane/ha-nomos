@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import NomosAuthError, NomosClient, NomosConnectionError, NomosError, NomosForbiddenError
 from .const import ASSET_TYPES, CONF_SUBSCRIPTION, DOMAIN, PRICE_INTERVAL, SLOW_INTERVAL
-from .statistics import MonthTotals, async_import_usage, async_month_totals
+from .statistics import MonthTotals, async_import_invoices, async_import_usage, async_month_totals
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -147,7 +147,8 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
                     if not data.subscription or isinstance(err, NomosAuthError):
                         raise
                     _LOGGER.warning("Could not update consumption, invoices or §14a: %s", err)
-            prices = await self.client.prices(self.subscription_id, today, today + timedelta(days=1))
+            yesterday, tomorrow = today - timedelta(days=1), today + timedelta(days=1)
+            prices = await self.client.prices(self.subscription_id, yesterday, tomorrow)
             schedules, snapshots = await self._update_assets(data, today)
         except NomosAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
@@ -199,6 +200,7 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         data.invoices = await self.client.invoices(self.subscription_id)
         data.grid_fee_reductions = await self.client.grid_fee_reductions(self.subscription_id)
         sub = self.subscription_id
+        async_import_invoices(self.hass, sub, data.billed_invoices, self.config_entry.title)
         data.meter_readings = await self._optional(
             "meter readings", lambda: self.client.meter_readings(sub), data.meter_readings)
         data.meter_orders = await self._optional(

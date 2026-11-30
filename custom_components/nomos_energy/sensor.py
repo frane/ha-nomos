@@ -61,6 +61,7 @@ def _price_attributes(data: NomosData) -> dict[str, Any]:
     return {
         "prices_today": _series(data.prices_on(today)),
         "prices_tomorrow": _series(data.prices_on(today + timedelta(days=1))),
+        "prices_yesterday": _series(data.prices_on(today - timedelta(days=1))),
     }
 
 
@@ -154,6 +155,22 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
         for kind in ("usage", "cost") for period in ("this_month", "last_month")
     ),
     NomosSensorDescription(
+        key="usage_month_forecast", attributes=_month_attributes, smart_meter_only=True,
+        value=lambda d: d.months.forecast(d.months.this_month_kwh) if d.months else None,
+        device_class=SensorDeviceClass.ENERGY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=0,
+    ),
+    NomosSensorDescription(
+        key="cost_month_forecast", attributes=_month_attributes, smart_meter_only=True,
+        value=lambda d: d.months.forecast(d.months.this_month_eur) if d.months else None,
+        device_class=SensorDeviceClass.MONETARY, native_unit_of_measurement="EUR", suggested_display_precision=0,
+    ),
+    NomosSensorDescription(
+        key="estimated_usage", value=lambda d: d.subscription.get("estimated_usage"),
+        device_class=SensorDeviceClass.ENERGY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        entity_category=EntityCategory.DIAGNOSTIC, suggested_display_precision=0,
+    ),
+    NomosSensorDescription(
         key="meter_reading", value=lambda d: (d.latest_meter_reading or {}).get("value"),
         attributes=_reading_attributes, device_class=SensorDeviceClass.ENERGY,
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR, state_class=SensorStateClass.TOTAL_INCREASING,
@@ -207,7 +224,7 @@ async def async_setup_entry(
 class NomosSensor(NomosEntity, SensorEntity):
     entity_description: NomosSensorDescription
     # The price series are large and only useful live (charts), not in the history.
-    _unrecorded_attributes = frozenset({"prices_today", "prices_tomorrow"})
+    _unrecorded_attributes = frozenset({"prices_yesterday", "prices_today", "prices_tomorrow"})
 
     def __init__(self, coordinator: NomosCoordinator, description: NomosSensorDescription) -> None:
         super().__init__(coordinator, description.key)

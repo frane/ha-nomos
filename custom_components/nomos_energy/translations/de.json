@@ -178,6 +178,15 @@
           "protection": "Schutzfunktion",
           "unknown": "Unbekannt"
         }
+      },
+      "usage_month_forecast": {
+        "name": "Verbrauch Prognose diesen Monat"
+      },
+      "cost_month_forecast": {
+        "name": "Kosten Prognose diesen Monat"
+      },
+      "estimated_usage": {
+        "name": "Erwarteter Jahresverbrauch"
       }
     },
     "binary_sensor": {
@@ -204,6 +213,9 @@
     },
     "invoice_not_found": {
       "message": "Rechnung {number} nicht gefunden."
+    },
+    "bad_range": {
+      "message": "Wähle einen Starttag vor dem Endtag, höchstens 92 Tage auseinander."
     }
   },
   "services": {
@@ -240,6 +252,66 @@
         "invoice_number": {
           "name": "Rechnungsnummer",
           "description": "Leer lassen für die neueste Rechnung."
+        }
+      }
+    },
+    "get_prices": {
+      "name": "Preise abrufen",
+      "description": "Liefert den Preis jedes Intervalls zwischen zwei Tagen (höchstens bis morgen).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Vertrag",
+          "description": "Der Nomos-Vertrag."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Erster Tag."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Letzter Tag; leer = Starttag."
+        }
+      }
+    },
+    "get_usage": {
+      "name": "Verbrauch und Kosten abrufen",
+      "description": "Liefert Verbrauch und Kosten pro Stunde, Tag, Woche oder Monat aus den übernommenen Zählerdaten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Vertrag",
+          "description": "Der Nomos-Vertrag."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Erster Tag."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Letzter Tag; leer = heute."
+        },
+        "period": {
+          "name": "Zeitraum",
+          "description": "hour, day, week oder month."
+        }
+      }
+    },
+    "get_invoices": {
+      "name": "Rechnungen abrufen",
+      "description": "Liefert alle Rechnungen des Vertrags.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Vertrag",
+          "description": "Der Nomos-Vertrag."
+        }
+      }
+    },
+    "get_meter_readings": {
+      "name": "Zählerstände abrufen",
+      "description": "Liefert alle Zählerstände, die Nomos hat.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Vertrag",
+          "description": "Der Nomos-Vertrag."
         }
       }
     }

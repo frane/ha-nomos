@@ -178,6 +178,15 @@
           "protection": "Protection",
           "unknown": "Unknown"
         }
+      },
+      "usage_month_forecast": {
+        "name": "Consumption forecast this month"
+      },
+      "cost_month_forecast": {
+        "name": "Cost forecast this month"
+      },
+      "estimated_usage": {
+        "name": "Expected annual consumption"
       }
     },
     "binary_sensor": {
@@ -204,6 +213,9 @@
     },
     "invoice_not_found": {
       "message": "No invoice {number} found."
+    },
+    "bad_range": {
+      "message": "Choose a start day before the end day, at most 92 days apart."
     }
   },
   "services": {
@@ -240,6 +252,66 @@
         "invoice_number": {
           "name": "Invoice number",
           "description": "Leave empty for the newest invoice."
+        }
+      }
+    },
+    "get_prices": {
+      "name": "Get prices",
+      "description": "Returns the price of every interval between two days (at most today and tomorrow ahead).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Contract",
+          "description": "The Nomos contract."
+        },
+        "start": {
+          "name": "Start",
+          "description": "First day."
+        },
+        "end": {
+          "name": "End",
+          "description": "Last day; the start day if empty."
+        }
+      }
+    },
+    "get_usage": {
+      "name": "Get consumption and cost",
+      "description": "Returns consumption and its cost per hour, day, week or month from the imported meter data.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Contract",
+          "description": "The Nomos contract."
+        },
+        "start": {
+          "name": "Start",
+          "description": "First day."
+        },
+        "end": {
+          "name": "End",
+          "description": "Last day; today if empty."
+        },
+        "period": {
+          "name": "Period",
+          "description": "hour, day, week or month."
+        }
+      }
+    },
+    "get_invoices": {
+      "name": "Get invoices",
+      "description": "Returns all invoices of the contract.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Contract",
+          "description": "The Nomos contract."
+        }
+      }
+    },
+    "get_meter_readings": {
+      "name": "Get meter readings",
+      "description": "Returns all meter readings Nomos has.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Contract",
+          "description": "The Nomos contract."
         }
       }
     }

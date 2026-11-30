@@ -1,7 +1,9 @@
-"""Actions: report a meter reading (needed for analog meters), save an invoice as PDF."""
+"""Actions: all data of the contract as responses (prices, consumption and cost, invoices, meter readings),
+report a meter reading, save an invoice as PDF."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 
 import voluptuous as vol
@@ -13,7 +15,8 @@ from homeassistant.util import dt as dt_util
 
 from .api import NomosError, NomosForbiddenError
 from .const import DOMAIN
-from .coordinator import NomosCoordinator
+from .coordinator import NomosCoordinator, parse_prices
+from .statistics import async_usage_history
 
 ATTR_CONFIG_ENTRY = "config_entry_id"
 ATTR_VALUE = "value"
@@ -48,8 +51,67 @@ def _failed(err: NomosError) -> HomeAssistantError:
     )
 
 
+ENTRY_SCHEMA = vol.Schema({vol.Required(ATTR_CONFIG_ENTRY): cv.string})
+RANGE_SCHEMA = vol.Schema({
+    vol.Required(ATTR_CONFIG_ENTRY): cv.string,
+    vol.Required("start"): cv.date,
+    vol.Optional("end"): cv.date,
+})
+USAGE_SCHEMA = RANGE_SCHEMA.extend({vol.Optional("period", default="day"): vol.In(["hour", "day", "week", "month"])})
+
+_INVOICE_FIELDS = ("invoice_number", "type", "status", "month", "year", "period_start", "period_end", "usage", "total",
+                   "issued_at", "paid_at")
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
+    async def get_prices(call: ServiceCall) -> dict:
+        coordinator = _coordinator(hass, call)
+        start = call.data["start"]
+        end = call.data.get("end") or start
+        if end < start or (end - start).days > 92:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="bad_range")
+        try:
+            raw = await coordinator.client.prices(coordinator.subscription_id, start, end)
+        except NomosError as err:
+            raise _failed(err) from err
+        return {"prices": [
+            {"start": dt_util.as_local(p.start).isoformat(), "end": dt_util.as_local(p.end).isoformat(),
+             "price": p.total, "energy": p.electricity, "grid_fee": p.grid, "taxes_and_levies": p.levies}
+            for p in parse_prices(raw)
+        ]}
+
+    async def get_usage(call: ServiceCall) -> dict:
+        coordinator = _coordinator(hass, call)
+        start = call.data["start"]
+        end = call.data.get("end") or dt_util.now().date()
+        if end < start:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="bad_range")
+        rows = await async_usage_history(
+            hass, coordinator.subscription_id, dt_util.start_of_local_day(start),
+            dt_util.start_of_local_day(end + timedelta(days=1)), call.data["period"],
+        )
+        return {"period": call.data["period"], "usage": rows}
+
+    async def get_invoices(call: ServiceCall) -> dict:
+        coordinator = _coordinator(hass, call)
+        return {"invoices": [{k: i.get(k) for k in _INVOICE_FIELDS} for i in coordinator.data.billed_invoices]}
+
+    async def get_meter_readings(call: ServiceCall) -> dict:
+        coordinator = _coordinator(hass, call)
+        readings = sorted(coordinator.data.meter_readings, key=lambda r: r.get("timestamp") or "", reverse=True)
+        return {"meter_readings": [
+            {"timestamp": r.get("timestamp"), "value": r.get("value"), "source": r.get("type")} for r in readings
+        ]}
+
+    for name, handler, schema in (
+        ("get_prices", get_prices, RANGE_SCHEMA),
+        ("get_usage", get_usage, USAGE_SCHEMA),
+        ("get_invoices", get_invoices, ENTRY_SCHEMA),
+        ("get_meter_readings", get_meter_readings, ENTRY_SCHEMA),
+    ):
+        hass.services.async_register(DOMAIN, name, handler, schema=schema, supports_response=SupportsResponse.ONLY)
+
     async def submit_meter_reading(call: ServiceCall) -> dict:
         coordinator = _coordinator(hass, call)
         when = call.data.get(ATTR_TIMESTAMP) or dt_util.now()

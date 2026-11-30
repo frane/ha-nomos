@@ -26,7 +26,7 @@ from homeassistant.components.recorder.statistics import (
     statistics_during_period,
 )
 from homeassistant.const import UnitOfEnergy
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
 from .api import NomosClient
@@ -48,10 +48,76 @@ class MonthTotals:
     last_month_eur: float | None
     until: datetime | None  # end of the last hour with data
 
+    def forecast(self, value: float | None) -> float | None:
+        """This month's value extrapolated to the whole month."""
+        if value is None or self.until is None:
+            return None
+        local = dt_util.as_local(self.until - timedelta(seconds=1))
+        start = dt_util.start_of_local_day(local.date().replace(day=1))
+        end = dt_util.start_of_local_day((local.date().replace(day=28) + timedelta(days=4)).replace(day=1))
+        done = (self.until - start) / (end - start)
+        return round(value / done, 2) if done > 0 else None
+
 
 def statistic_ids(subscription_id: str) -> tuple[str, str]:
     base = f"{DOMAIN}:{subscription_id.lower()}"
     return f"{base}_consumption", f"{base}_cost"
+
+
+def invoice_statistic_ids(subscription_id: str) -> tuple[str, str]:
+    base = f"{DOMAIN}:{subscription_id.lower()}"
+    return f"{base}_invoiced", f"{base}_invoiced_energy"
+
+
+@callback
+def async_import_invoices(hass: HomeAssistant, subscription_id: str, invoices: list[dict], title: str) -> None:
+    """Every invoice as a statistic at the start of its period: amounts and kWh per month for graphs."""
+    per_start: dict[datetime, list[float]] = defaultdict(lambda: [0.0, 0.0])
+    for inv in invoices:
+        start = dt_util.parse_datetime(inv.get("period_start") or "")
+        if start is None or inv.get("total") is None:
+            continue
+        bucket = per_start[start.replace(minute=0, second=0, microsecond=0)]
+        bucket[0] += float(inv["total"])
+        bucket[1] += float(inv.get("usage") or 0.0)
+    if not per_start:
+        return
+    eur_id, kwh_id = invoice_statistic_ids(subscription_id)
+    eur_rows: list[StatisticData] = []
+    kwh_rows: list[StatisticData] = []
+    eur_sum = kwh_sum = 0.0
+    for start, (eur, kwh) in sorted(per_start.items()):
+        eur_sum += eur
+        kwh_sum += kwh
+        eur_rows.append(StatisticData(start=start, state=round(eur, 2), sum=round(eur_sum, 2)))
+        kwh_rows.append(StatisticData(start=start, state=round(kwh, 3), sum=round(kwh_sum, 3)))
+    async_add_external_statistics(hass, StatisticMetaData(
+        mean_type=StatisticMeanType.NONE, has_sum=True, name=f"{title} invoiced", source=DOMAIN,
+        statistic_id=eur_id, unit_class=None, unit_of_measurement="EUR",
+    ), eur_rows)
+    async_add_external_statistics(hass, StatisticMetaData(
+        mean_type=StatisticMeanType.NONE, has_sum=True, name=f"{title} invoiced consumption", source=DOMAIN,
+        statistic_id=kwh_id, unit_class="energy", unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+    ), kwh_rows)
+
+
+async def async_usage_history(
+    hass: HomeAssistant, subscription_id: str, start: datetime, end: datetime, period: str
+) -> list[dict]:
+    """Consumption and cost per hour/day/week/month from the imported statistics."""
+    energy_id, cost_id = statistic_ids(subscription_id)
+    rows = await get_instance(hass).async_add_executor_job(
+        statistics_during_period, hass, start, end, {energy_id, cost_id}, period, None, {"change"},
+    )
+    cost = {r["start"]: r.get("change") for r in rows.get(cost_id) or []}
+    return [
+        {
+            "start": dt_util.as_local(dt_util.utc_from_timestamp(r["start"])).isoformat(),
+            "consumption_kwh": round(r.get("change") or 0.0, 3),
+            "cost_eur": round(cost.get(r["start"]) or 0.0, 2),
+        }
+        for r in rows.get(energy_id) or []
+    ]
 
 
 async def _last(hass: HomeAssistant, statistic_id: str) -> tuple[datetime | None, float]:

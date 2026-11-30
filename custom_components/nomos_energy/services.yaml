@@ -30,3 +30,50 @@ download_invoice:
     invoice_number:
       selector:
         text:
+get_prices:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nomos_energy
+    start:
+      required: true
+      selector:
+        date:
+    end:
+      selector:
+        date:
+get_usage:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nomos_energy
+    start:
+      required: true
+      selector:
+        date:
+    end:
+      selector:
+        date:
+    period:
+      default: day
+      selector:
+        select:
+          options: [hour, day, week, month]
+get_invoices:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nomos_energy
+get_meter_readings:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nomos_energy

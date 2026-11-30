@@ -91,6 +91,7 @@ async def test_entities(hass, nomos, entry):
     assert price.attributes["unit_of_measurement"] == "EUR/kWh"
     assert len(price.attributes["prices_today"]) == 96
     assert len(price.attributes["prices_tomorrow"]) == 96
+    assert len(price.attributes["prices_yesterday"]) == 96
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_energy").state) == 0.20
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_grid_fee").state) == 0.12
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_taxes_and_levies").state) == 0.08
@@ -121,6 +122,39 @@ async def test_month_totals(hass, nomos, entry):
     assert float(_state(hass, p + "consumption_last_month").state) == pytest.approx(31 * 24 + 1)
     assert float(_state(hass, p + "cost_this_month").state) == pytest.approx(29 * 9.96)
     assert float(_state(hass, p + "cost_last_month").state) == pytest.approx(31 * 9.96 + 0.32)
+    # 29 of 30 days done
+    forecast = float(_state(hass, p + "consumption_forecast_this_month").state)
+    assert forecast == pytest.approx(29 * 24 * 30 / 29, abs=0.01)
+    assert float(_state(hass, p + "expected_annual_consumption").state) == 9000
+    # invoices as statistics, one per billing period
+    invoiced = await _last(hass, "nomos_energy:" + SUB + "_invoiced")
+    assert invoiced["sum"] == pytest.approx(160.2 + 218.4)
+
+
+@pytest.mark.freeze_time(NOW)
+async def test_data_actions(hass, nomos, entry):
+    await _setup(hass, entry)
+    await async_wait_recording_done(hass)
+    call = {"config_entry_id": entry.entry_id}
+    prices = await hass.services.async_call(
+        DOMAIN, "get_prices", {**call, "start": "2026-11-29", "end": "2026-11-30"}, blocking=True, return_response=True)
+    assert len(prices["prices"]) == 192 and prices["prices"][0]["price"] == 0.30
+    assert prices["prices"][0]["grid_fee"] == 0.12
+    usage = await hass.services.async_call(
+        DOMAIN, "get_usage", {**call, "start": "2026-10-01", "end": "2026-11-29", "period": "month"},
+        blocking=True, return_response=True)
+    assert [round(u["consumption_kwh"]) for u in usage["usage"]] == [745, 696]
+    days = await hass.services.async_call(
+        DOMAIN, "get_usage", {**call, "start": "2026-11-28"}, blocking=True, return_response=True)
+    assert days["usage"][0]["consumption_kwh"] == 24 and days["usage"][0]["cost_eur"] == 9.96
+    invoices = await hass.services.async_call(DOMAIN, "get_invoices", call, blocking=True, return_response=True)
+    assert [i["invoice_number"] for i in invoices["invoices"]] == ["A-002", "A-001"]
+    readings = await hass.services.async_call(DOMAIN, "get_meter_readings", call, blocking=True, return_response=True)
+    assert readings["meter_readings"][0]["value"] == 3120.5
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "get_prices", {**call, "start": "2026-11-30", "end": "2026-11-01"}, blocking=True,
+            return_response=True)
 
 
 @pytest.mark.freeze_time(NOW)

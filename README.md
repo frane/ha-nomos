@@ -12,7 +12,7 @@ All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-
 
 | Entity | What it means |
 |---|---|
-| **Price** | Your total price right now. Carries `prices_today` and `prices_tomorrow` (every interval with `start`, `end`, `price`) for charts; tomorrow's prices appear in the early afternoon. |
+| **Price** | Your total price right now. Carries `prices_yesterday`, `prices_today` and `prices_tomorrow` (every interval with `start`, `end`, `price`) for charts; tomorrow's prices appear in the early afternoon. |
 | **Price energy** | The electricity itself: energy purchase and your supplier's margin |
 | **Price grid fee** | The part that goes to the grid operator; lower with §14a module 3 at the cheap times |
 | **Price taxes and levies** | Electricity tax, levies and the rest |
@@ -21,13 +21,17 @@ All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-
 | **Consumption yesterday** | kWh your meter recorded yesterday (smart meter only) |
 | **Consumption this month / last month** | kWh per calendar month from the imported meter data, up to the end of yesterday (smart meter only) |
 | **Cost this month / last month** | What that consumption cost at your price per kWh, without the monthly base fee (smart meter only) |
+| **Consumption / cost forecast this month** | This month so far, extrapolated to the whole month |
+| **Expected annual consumption** *(diagnostic)* | The annual consumption in your contract |
 | **Last invoice** | Amount of the newest invoice; period, consumption and status as attributes, plus `invoices` with all invoices |
 | **Meter reading** | The newest reading Nomos has (from the grid operator, estimated or reported by you), with the last readings as attributes |
 | **Smart meter order** *(diagnostic)* | Where the smart meter order stands, if Nomos ordered one |
 | **Contract** *(diagnostic)* | pending, active or ended |
 | **Grid fee reduction module 1 / 2 / 3** *(diagnostic)* | Where your §14a application stands: not requested, requested, sent to grid operator, rejected, active, ended. Module 2 is disabled by default, few people use it. |
-| **Statistics … consumption / … cost** | Hourly consumption and its cost for the energy dashboard (see below) |
+| **Statistics … consumption / … cost** | Hourly consumption and its cost, for the energy dashboard and graphs (see below) |
+| **Statistics … invoiced / … invoiced consumption** | Every invoice at the start of its billing period, for graphs per month |
 | **Action: Submit meter reading** | Report a reading, e.g. for an analog meter |
+| **Actions: Get prices / consumption and cost / invoices / meter readings** | Return the data itself, for scripts, automations or *Developer tools → Actions*: prices of any days, consumption and cost per hour, day, week or month, every invoice, every meter reading |
 | **Action: Save invoice** | Saves an invoice as PDF to the media folder (*Media → My media → nomos*); the newest unless you give a number |
 
 ### Devices
@@ -80,24 +84,49 @@ The smart meter data reaches Nomos a day late. Instead of a sensor that would pu
 
 On first setup the last 90 days are imported. Values Nomos still marks as preliminary are imported too; the last 7 days are imported again on every run, so later corrections replace them.
 
-## Price chart
+## Charts
 
-With [apexcharts-card](https://github.com/RomRider/apexcharts-card):
+**Price: the last 24 hours, now and the next 24 hours** (like the app), with [apexcharts-card](https://github.com/RomRider/apexcharts-card):
 
 ```yaml
 type: custom:apexcharts-card
-graph_span: 2d
+header:
+  show: true
+  title: Electricity price
+graph_span: 48h
 span:
-  start: day
+  start: hour
+  offset: -24h
 now:
   show: true
+  label: Now
 series:
   - entity: sensor.YOUR_CONTRACT_price
+    name: Price
     type: column
+    unit: €/kWh
+    float_precision: 3
     data_generator: |
-      return [...entity.attributes.prices_today, ...entity.attributes.prices_tomorrow]
+      const a = entity.attributes;
+      return [...(a.prices_yesterday || []), ...(a.prices_today || []), ...(a.prices_tomorrow || [])]
         .map(p => [new Date(p.start).getTime(), p.price]);
 ```
+
+**Consumption and cost per day**, built into Home Assistant:
+
+```yaml
+type: statistics-graph
+title: Consumption and cost per day
+chart_type: bar
+period: day
+days_to_show: 30
+stat_types: [change]
+entities:
+  - nomos_energy:YOUR_SUBSCRIPTION_consumption
+  - nomos_energy:YOUR_SUBSCRIPTION_cost
+```
+
+Use `period: month` and `days_to_show: 365` for months. The statistic IDs are listed under *Developer tools → Statistics* (search for "nomos").
 
 ## Help
 

@@ -12,7 +12,7 @@ Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., f�
 
 | Entität | Bedeutung |
 |---|---|
-| **Strompreis** | Dein Gesamtpreis jetzt. Enthält `prices_today` und `prices_tomorrow` (jedes Intervall mit `start`, `end`, `price`) für Diagramme; die Preise für morgen kommen am frühen Nachmittag. |
+| **Strompreis** | Dein Gesamtpreis jetzt. Enthält `prices_yesterday`, `prices_today` und `prices_tomorrow` (jedes Intervall mit `start`, `end`, `price`) für Diagramme; die Preise für morgen kommen am frühen Nachmittag. |
 | **Preis Energie** | Der Strom selbst: Einkauf und Marge deines Anbieters |
 | **Preis Netzentgelt** | Der Anteil für den Netzbetreiber; mit §14a Modul 3 zu den günstigen Zeiten niedriger |
 | **Preis Steuern und Umlagen** | Stromsteuer, Umlagen und der Rest |
@@ -21,13 +21,17 @@ Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., f�
 | **Verbrauch gestern** | kWh, die dein Zähler gestern gemessen hat (nur Smart Meter) |
 | **Verbrauch diesen / letzten Monat** | kWh pro Kalendermonat aus den übernommenen Zählerdaten, bis Ende gestern (nur Smart Meter) |
 | **Kosten diesen / letzten Monat** | Was dieser Verbrauch zu deinem kWh-Preis gekostet hat, ohne monatliche Grundgebühr (nur Smart Meter) |
+| **Verbrauch / Kosten Prognose diesen Monat** | Der Monat bis jetzt, hochgerechnet auf den ganzen Monat |
+| **Erwarteter Jahresverbrauch** *(Diagnose)* | Der Jahresverbrauch aus deinem Vertrag |
 | **Letzte Rechnung** | Betrag der neuesten Rechnung; Zeitraum, Verbrauch und Status als Attribute, dazu `invoices` mit allen Rechnungen |
 | **Zählerstand** | Der neueste Zählerstand bei Nomos (vom Netzbetreiber, geschätzt oder von dir gemeldet), die letzten Stände als Attribute |
 | **Smart-Meter-Bestellung** *(Diagnose)* | Stand der Smart-Meter-Bestellung, falls Nomos eine aufgegeben hat |
 | **Vertrag** *(Diagnose)* | ausstehend, aktiv oder beendet |
 | **Netzentgeltreduzierung Modul 1 / 2 / 3** *(Diagnose)* | Stand deines §14a-Antrags: nicht beantragt, beantragt, an Netzbetreiber weitergeleitet, abgelehnt, aktiv, beendet. Modul 2 ist standardmäßig deaktiviert, das nutzen wenige. |
-| **Statistik … consumption / … cost** | Stündlicher Verbrauch und seine Kosten fürs Energie-Dashboard (siehe unten) |
+| **Statistik … consumption / … cost** | Stündlicher Verbrauch und seine Kosten, fürs Energie-Dashboard und Diagramme (siehe unten) |
+| **Statistik … invoiced / … invoiced consumption** | Jede Rechnung zum Beginn ihres Abrechnungszeitraums, für Diagramme pro Monat |
 | **Aktion: Zählerstand melden** | Zählerstand übermitteln, z. B. bei einem analogen Zähler |
+| **Aktionen: Preise / Verbrauch und Kosten / Rechnungen / Zählerstände abrufen** | Liefern die Daten selbst, für Skripte, Automationen oder *Entwicklerwerkzeuge → Aktionen*: Preise beliebiger Tage, Verbrauch und Kosten pro Stunde, Tag, Woche oder Monat, alle Rechnungen, alle Zählerstände |
 | **Aktion: Rechnung speichern** | Speichert eine Rechnung als PDF im Medienordner (*Medien → Meine Medien → nomos*); die neueste, wenn du keine Nummer angibst |
 
 ### Geräte
@@ -80,24 +84,49 @@ Die Smart-Meter-Daten kommen einen Tag verspätet bei Nomos an. Statt eines Sens
 
 Bei der ersten Einrichtung werden die letzten 90 Tage übernommen. Vorläufige Werte kommen gleich mit; die letzten 7 Tage werden bei jedem Lauf neu übernommen, spätere Korrekturen ersetzen sie also.
 
-## Preisdiagramm
+## Diagramme
 
-Mit [apexcharts-card](https://github.com/RomRider/apexcharts-card):
+**Preis: die letzten 24 Stunden, jetzt und die nächsten 24 Stunden** (wie in der App), mit [apexcharts-card](https://github.com/RomRider/apexcharts-card):
 
 ```yaml
 type: custom:apexcharts-card
-graph_span: 2d
+header:
+  show: true
+  title: Strompreis
+graph_span: 48h
 span:
-  start: day
+  start: hour
+  offset: -24h
 now:
   show: true
+  label: Jetzt
 series:
   - entity: sensor.DEIN_VERTRAG_strompreis
+    name: Preis
     type: column
+    unit: €/kWh
+    float_precision: 3
     data_generator: |
-      return [...entity.attributes.prices_today, ...entity.attributes.prices_tomorrow]
+      const a = entity.attributes;
+      return [...(a.prices_yesterday || []), ...(a.prices_today || []), ...(a.prices_tomorrow || [])]
         .map(p => [new Date(p.start).getTime(), p.price]);
 ```
+
+**Verbrauch und Kosten pro Tag**, direkt mit Home Assistant:
+
+```yaml
+type: statistics-graph
+title: Verbrauch und Kosten pro Tag
+chart_type: bar
+period: day
+days_to_show: 30
+stat_types: [change]
+entities:
+  - nomos_energy:DEIN_VERTRAG_consumption
+  - nomos_energy:DEIN_VERTRAG_cost
+```
+
+Für Monate `period: month` und `days_to_show: 365`. Die Statistik-IDs findest du unter *Entwicklerwerkzeuge → Statistiken* (nach „nomos“ suchen).
 
 ## Hilfe
 
