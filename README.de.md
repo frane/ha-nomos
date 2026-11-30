@@ -14,7 +14,7 @@ Dein **Nomos**-Stromtarif in Home Assistant: dynamische Preise, gemessener Verbr
 | **Energie-Dashboard** | Dein gemessener Verbrauch und was er tatsächlich gekostet hat, Stunde für Stunde, als Statistik (nur Smart Meter, siehe unten) |
 | **Verbrauch gestern** | kWh (Smart Meter) |
 | **Letzte Rechnung** | Betrag, mit Zeitraum, Verbrauch und Status als Attribute |
-| **§14a-Netzentgeltreduzierung** | Stand von Modul 1, 2 und 3: nicht beantragt, beantragt, an Netzbetreiber weitergeleitet, abgelehnt, aktiv, beendet |
+| **§14a-Netzentgeltreduzierung** | Stand von Modul 1, 2 und 3 (nicht beantragt, beantragt, an Netzbetreiber weitergeleitet, abgelehnt, aktiv, beendet), unter *Diagnose*; Modul 2 ist standardmäßig deaktiviert |
 | **Aktion** | *Zählerstand melden*, z. B. bei einem analogen Zähler |
 
 Die Preise werden alle 15 Minuten geholt und wechseln genau zu Beginn jedes Intervalls. Verbrauch, Rechnungen und §14a stündlich.

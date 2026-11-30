@@ -112,6 +112,7 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
             key=module.replace("enwg-14a-", "grid_fee_").replace("-", "_"),
             value=lambda d, m=module: d.grid_fee_status(m),
             device_class=SensorDeviceClass.ENUM, options=GRID_FEE_STATUSES,
+            entity_category=EntityCategory.DIAGNOSTIC,
             entity_registry_enabled_default=module != "enwg-14a-module-2",
         )
         for module in GRID_FEE_MODULES

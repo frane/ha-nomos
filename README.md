@@ -14,7 +14,7 @@ Your **Nomos** electricity tariff in Home Assistant: dynamic prices, metered con
 | **Energy dashboard** | Your metered consumption and its actual cost, hour by hour, as statistics (smart meter only, see below) |
 | **Consumption yesterday** | kWh (smart meter) |
 | **Last invoice** | Amount, with period, consumption and status as attributes |
-| **§14a grid fee reduction** | Status of module 1, 2 and 3: not requested, requested, sent to grid operator, rejected, active, ended |
+| **§14a grid fee reduction** | Status of module 1, 2 and 3 (not requested, requested, sent to grid operator, rejected, active, ended), under *Diagnostic*; module 2 is disabled by default |
 | **Action** | *Submit meter reading*, e.g. for an analog meter |
 
 Prices update every 15 minutes and switch exactly at the start of each interval. Consumption, invoices and §14a are fetched hourly.
