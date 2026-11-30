@@ -69,6 +69,8 @@ class NomosData:
     usage_updated: datetime | None = None
     months: MonthTotals | None = None
     plan: dict[str, Any] = field(default_factory=dict)
+    # Nomos's forecast, for the intervals without a day-ahead price yet
+    forecast: list[Price] = field(default_factory=list)
     fixed_costs_setting: float | None = None
     meter_readings: list[dict[str, Any]] = field(default_factory=list)
     meter_orders: list[dict[str, Any]] = field(default_factory=list)
@@ -82,6 +84,12 @@ class NomosData:
 
     def prices_on(self, day: date) -> list[Price]:
         return [p for p in self.prices if dt_util.as_local(p.start).date() == day]
+
+    @property
+    def forecast_ahead(self) -> list[Price]:
+        """Forecast intervals after the last known price."""
+        known = max((p.end for p in self.prices), default=None)
+        return [p for p in self.forecast if known is None or p.start >= known]
 
     @property
     def household(self) -> str | None:
@@ -235,6 +243,12 @@ class NomosCoordinator(DataUpdateCoordinator[NomosData]):
         plan_id = plan_id.get("id") if isinstance(plan_id, dict) else plan_id
         if plan_id:
             data.plan = await self._optional("tariff details", lambda: self.client.plan(plan_id), data.plan)
+        forecast = await self._optional(
+            "price forecast",
+            lambda: self.client.prices(sub, today, today + timedelta(days=7), forecast=True), None,
+        )
+        if forecast is not None:
+            data.forecast = parse_prices(forecast)
         async_import_invoices(self.hass, sub, data.billed_invoices, self.config_entry.title)
         data.meter_readings = await self._optional(
             "meter readings", lambda: self.client.meter_readings(sub), data.meter_readings)

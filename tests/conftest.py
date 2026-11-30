@@ -65,6 +65,7 @@ class FakeNomos:
         self.readings: list[dict] = []
         self.calls: list[str] = []
         self.assets_forbidden = False
+        self.forecast_enabled = True
         self.assets = [
             {"object": "asset", "id": "ha_hp", "household": "hh_1", "type": "heat_pump", "status": "active",
              "is_steerable": True, "steered_by_nomos": True, "manufacturer": "LG", "model": "Therma V",
@@ -104,13 +105,16 @@ class FakeNomos:
 
     async def prices(self, request: web.Request) -> web.Response:
         self._check_bearer(request)
+        if request.query.get("type") == "day_ahead_forecast" and not self.forecast_enabled:
+            return web.json_response({"error": {"code": "FORBIDDEN"}}, status=403)
+        forecast = request.query.get("type") == "day_ahead_forecast"
         start = date.fromisoformat(request.query["start"])
         end = date.fromisoformat(request.query["end"])
         t = _utc(start)
         stop = _utc(end + timedelta(days=1))
         items = []
         while t < stop:
-            ct = price_ct(t)
+            ct = price_ct(t) + (5 if forecast else 0)
             items.append({"timestamp": t.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
                           "amount": ct, "components": [{"type": "electricity", "amount": ct - 20},
                                                        {"type": "grid", "amount": 12.0},

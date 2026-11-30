@@ -12,7 +12,7 @@ All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-
 
 | Entity | What it means |
 |---|---|
-| **Price** | Your total price right now. Carries `prices_yesterday`, `prices_today` and `prices_tomorrow` (every interval with `start`, `end`, `price`) for charts; tomorrow's prices appear in the early afternoon. |
+| **Price** | Your total price right now. Carries `prices_yesterday`, `prices_today`, `prices_tomorrow` and `prices_forecast` (Nomos's forecast for the following days, if your supplier enabled it) (every interval with `start`, `end`, `price`) for charts; tomorrow's prices appear in the early afternoon. |
 | **Price energy** | The electricity itself: energy purchase and your supplier's margin |
 | **Price grid fee** | The part that goes to the grid operator; lower with §14a module 3 at the cheap times |
 | **Price taxes and levies** | Electricity tax, levies and the rest |

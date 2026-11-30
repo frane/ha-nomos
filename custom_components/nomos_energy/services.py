@@ -57,6 +57,7 @@ RANGE_SCHEMA = vol.Schema({
     vol.Required("start"): cv.date,
     vol.Optional("end"): cv.date,
 })
+PRICE_SCHEMA = RANGE_SCHEMA.extend({vol.Optional("forecast", default=False): cv.boolean})
 USAGE_SCHEMA = RANGE_SCHEMA.extend({vol.Optional("period", default="day"): vol.In(["hour", "day", "week", "month"])})
 
 _INVOICE_FIELDS = ("invoice_number", "type", "status", "month", "year", "period_start", "period_end", "usage", "total",
@@ -72,7 +73,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         if end < start or (end - start).days > 92:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="bad_range")
         try:
-            raw = await coordinator.client.prices(coordinator.subscription_id, start, end)
+            raw = await coordinator.client.prices(coordinator.subscription_id, start, end, call.data["forecast"])
         except NomosError as err:
             raise _failed(err) from err
         return {"prices": [
@@ -105,7 +106,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         ]}
 
     for name, handler, schema in (
-        ("get_prices", get_prices, RANGE_SCHEMA),
+        ("get_prices", get_prices, PRICE_SCHEMA),
         ("get_usage", get_usage, USAGE_SCHEMA),
         ("get_invoices", get_invoices, ENTRY_SCHEMA),
         ("get_meter_readings", get_meter_readings, ENTRY_SCHEMA),

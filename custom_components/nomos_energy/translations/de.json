@@ -285,6 +285,10 @@
         "end": {
           "name": "Ende",
           "description": "Letzter Tag; leer = Starttag."
+        },
+        "forecast": {
+          "name": "Prognose",
+          "description": "Nomos-Prognose des Day-Ahead-Preises statt des Auktionsergebnisses (bis sieben Tage voraus, falls dein Anbieter das freigeschaltet hat)."
         }
       }
     },

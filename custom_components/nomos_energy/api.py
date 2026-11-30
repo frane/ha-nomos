@@ -127,12 +127,18 @@ class NomosClient:
     async def subscription(self, subscription_id: str) -> dict[str, Any]:
         return await self._request("GET", f"/subscriptions/{subscription_id}")
 
-    async def prices(self, subscription_id: str, start: date, end: date) -> dict[str, Any]:
-        """Prices from start 00:00 to end 23:59 local time, in ct/kWh including VAT."""
-        return await self._request(
-            "GET", f"/subscriptions/{subscription_id}/prices",
-            params={"start": start.isoformat(), "end": end.isoformat()},
-        )
+    async def prices(
+        self, subscription_id: str, start: date, end: date, forecast: bool = False
+    ) -> dict[str, Any]:
+        """Prices from start 00:00 to end 23:59 local time, in ct/kWh including VAT.
+
+        With forecast, priced on Nomos's forecast of the day-ahead auction (up to seven days ahead;
+        the supplier has to enable it).
+        """
+        params = {"start": start.isoformat(), "end": end.isoformat()}
+        if forecast:
+            params["type"] = "day_ahead_forecast"
+        return await self._request("GET", f"/subscriptions/{subscription_id}/prices", params=params)
 
     async def usage(
         self, subscription_id: str, start: date, end: date, resolution: str = "auto"

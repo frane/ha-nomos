@@ -100,6 +100,10 @@ async def test_entities(hass, nomos, entry):
     assert len(price.attributes["prices_today"]) == 96
     assert len(price.attributes["prices_tomorrow"]) == 96
     assert len(price.attributes["prices_yesterday"]) == 96
+    # forecast only after the last known price: 1 Dec .. 7 Dec
+    forecast = price.attributes["prices_forecast"]
+    assert len(forecast) == 6 * 96 and forecast[0]["start"] == "2026-12-01T23:00:00+00:00"
+    assert forecast[0]["price"] == 0.35
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_energy").state) == 0.20
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_grid_fee").state) == 0.12
     assert float(_state(hass, "sensor.thermondo_musterstrasse_1_price_taxes_and_levies").state) == 0.08

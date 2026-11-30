@@ -62,6 +62,7 @@ def _price_attributes(data: NomosData) -> dict[str, Any]:
         "prices_today": _series(data.prices_on(today)),
         "prices_tomorrow": _series(data.prices_on(today + timedelta(days=1))),
         "prices_yesterday": _series(data.prices_on(today - timedelta(days=1))),
+        "prices_forecast": _series(data.forecast_ahead),
     }
 
 
@@ -276,7 +277,7 @@ async def async_setup_entry(
 class NomosSensor(NomosEntity, SensorEntity):
     entity_description: NomosSensorDescription
     # The price series are large and only useful live (charts), not in the history.
-    _unrecorded_attributes = frozenset({"prices_yesterday", "prices_today", "prices_tomorrow"})
+    _unrecorded_attributes = frozenset({"prices_yesterday", "prices_today", "prices_tomorrow", "prices_forecast"})
 
     def __init__(self, coordinator: NomosCoordinator, description: NomosSensorDescription) -> None:
         super().__init__(coordinator, description.key)

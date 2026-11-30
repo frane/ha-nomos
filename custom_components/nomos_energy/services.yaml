@@ -44,6 +44,10 @@ get_prices:
     end:
       selector:
         date:
+    forecast:
+      default: false
+      selector:
+        boolean:
 get_usage:
   fields:
     config_entry_id:

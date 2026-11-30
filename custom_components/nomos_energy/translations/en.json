@@ -285,6 +285,10 @@
         "end": {
           "name": "End",
           "description": "Last day; the start day if empty."
+        },
+        "forecast": {
+          "name": "Forecast",
+          "description": "Nomos's forecast of the day-ahead price instead of the auction result (up to seven days ahead, if your supplier enabled it)."
         }
       }
     },

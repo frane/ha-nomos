@@ -12,7 +12,7 @@ Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., f�
 
 | Entität | Bedeutung |
 |---|---|
-| **Strompreis** | Dein Gesamtpreis jetzt. Enthält `prices_yesterday`, `prices_today` und `prices_tomorrow` (jedes Intervall mit `start`, `end`, `price`) für Diagramme; die Preise für morgen kommen am frühen Nachmittag. |
+| **Strompreis** | Dein Gesamtpreis jetzt. Enthält `prices_yesterday`, `prices_today`, `prices_tomorrow` und `prices_forecast` (Nomos-Prognose für die Tage danach, falls dein Anbieter sie freigeschaltet hat) (jedes Intervall mit `start`, `end`, `price`) für Diagramme; die Preise für morgen kommen am frühen Nachmittag. |
 | **Preis Energie** | Der Strom selbst: Einkauf und Marge deines Anbieters |
 | **Preis Netzentgelt** | Der Anteil für den Netzbetreiber; mit §14a Modul 3 zu den günstigen Zeiten niedriger |
 | **Preis Steuern und Umlagen** | Stromsteuer, Umlagen und der Rest |
