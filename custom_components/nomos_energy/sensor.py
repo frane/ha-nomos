@@ -83,6 +83,13 @@ def _month(attr: str) -> Callable[[NomosData], float | None]:
     return lambda d: getattr(d.months, attr) if d.months else None
 
 
+def _month_start(period: str) -> datetime:
+    first = dt_util.now().date().replace(day=1)
+    if period == "last_month":
+        first = (first - timedelta(days=1)).replace(day=1)
+    return dt_util.start_of_local_day(first)
+
+
 def _paid(data: NomosData, period: str) -> float | None:
     """What a kWh cost on average, weighted by when it was used."""
     if not data.months:
@@ -129,6 +136,8 @@ class NomosSensorDescription(SensorEntityDescription):
     smart_meter_only: bool = False
     # Only created when the data exists (e.g. a smart meter order).
     exists: Callable[[NomosData], bool] | None = None
+    # Start of the period a TOTAL sensor covers (day, month, billing period)
+    last_reset: Callable[[NomosData], datetime | None] | None = None
 
 
 def _price(key: str, value: Callable[[NomosData], Any], **kw: Any) -> NomosSensorDescription:
@@ -150,12 +159,14 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
     NomosSensorDescription(
         key="usage_yesterday", value=lambda d: d.usage_yesterday, smart_meter_only=True,
         device_class=SensorDeviceClass.ENERGY, native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        suggested_display_precision=2,
+        suggested_display_precision=2, state_class=SensorStateClass.TOTAL,
+        last_reset=lambda _d: dt_util.start_of_local_day(dt_util.now().date() - timedelta(days=1)),
     ),
     *(
         NomosSensorDescription(
             key=f"{kind}_{period}", value=_month(f"{period}_{'kwh' if kind == 'usage' else 'eur'}"),
             attributes=_month_attributes, smart_meter_only=True, suggested_display_precision=2,
+            state_class=SensorStateClass.TOTAL, last_reset=lambda _d, p=period: _month_start(p),
             **({"device_class": SensorDeviceClass.ENERGY, "native_unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR}
                if kind == "usage" else
                {"device_class": SensorDeviceClass.MONETARY, "native_unit_of_measurement": "EUR"}),
@@ -199,6 +210,8 @@ SENSORS: tuple[NomosSensorDescription, ...] = (
     NomosSensorDescription(
         key="last_invoice", value=lambda d: (d.latest_invoice or {}).get("total"),
         attributes=_invoice_attributes, device_class=SensorDeviceClass.MONETARY,
+        state_class=SensorStateClass.TOTAL,
+        last_reset=lambda d: dt_util.parse_datetime((d.latest_invoice or {}).get("period_start") or ""),
         native_unit_of_measurement="EUR", suggested_display_precision=2,
     ),
     *(
@@ -259,6 +272,11 @@ class NomosSensor(NomosEntity, SensorEntity):
     @property
     def native_value(self) -> Any:
         return self.entity_description.value(self.coordinator.data)
+
+    @property
+    def last_reset(self) -> datetime | None:
+        fn = self.entity_description.last_reset
+        return fn(self.coordinator.data) if fn else None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
