@@ -1,16 +1,17 @@
 """Actions: all data of the contract as responses (prices, consumption and cost, invoices, meter readings),
-report a meter reading, save an invoice as PDF."""
+report a meter reading, get an invoice as PDF."""
 
 from __future__ import annotations
 
+import base64
 from datetime import timedelta
-from pathlib import Path
 
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
 from .api import NomosError, NomosForbiddenError
@@ -128,8 +129,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             raise _failed(err) from err
         return {"id": reading.get("id"), "value": reading.get("value"), "timestamp": reading.get("timestamp")}
 
-    async def download_invoice(call: ServiceCall) -> dict:
-        """Saves an invoice to the media folder (Media → My media → nomos), the newest by default."""
+    async def get_invoice_pdf(call: ServiceCall) -> dict:
+        """Returns an invoice as PDF (base64) in the response, the newest by default. Nothing is written to disk:
+        invoices carry the customer's name, address and billing details."""
         coordinator = _coordinator(hass, call)
         invoices = coordinator.data.billed_invoices
         number = call.data.get(ATTR_INVOICE_NUMBER)
@@ -144,25 +146,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
             pdf = await coordinator.client.invoice_pdf(invoice["id"])
         except NomosError as err:
             raise _failed(err) from err
-        media = Path(hass.config.media_dirs.get("local") or hass.config.path("media"))
-        name = f"{invoice.get('invoice_number') or invoice['id']}.pdf".replace("/", "-")
-        target = media / "nomos" / name
-
-        def write() -> None:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(pdf)
-
-        await hass.async_add_executor_job(write)
         return {
-            "invoice_number": invoice.get("invoice_number"), "path": str(target),
-            "media_content_id": f"media-source://media_source/local/nomos/{name}",
+            "invoice_number": invoice.get("invoice_number"),
+            "filename": f"{invoice.get('invoice_number') or invoice['id']}.pdf".replace("/", "-"),
+            "content_type": "application/pdf",
+            "content": base64.b64encode(pdf).decode("ascii"),
         }
 
     hass.services.async_register(
         DOMAIN, "submit_meter_reading", submit_meter_reading, schema=SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
-    hass.services.async_register(
-        DOMAIN, "download_invoice", download_invoice, schema=INVOICE_SCHEMA,
-        supports_response=SupportsResponse.OPTIONAL,
+    # Invoices carry personal data: only administrators may fetch them.
+    async_register_admin_service(
+        hass, DOMAIN, "get_invoice_pdf", get_invoice_pdf, schema=INVOICE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )

@@ -36,7 +36,7 @@ All prices are what you actually pay per kWh, in EUR, including VAT, for the 15-
 | **Statistics … invoiced / … invoiced consumption** | Every invoice at the start of its billing period, for graphs per month |
 | **Action: Submit meter reading** | Report a reading, e.g. for an analog meter |
 | **Actions: Get prices / consumption and cost / invoices / meter readings** | Return the data itself, for scripts, automations or *Developer tools → Actions*: prices of any days, consumption and cost per hour, day, week or month, every invoice, every meter reading |
-| **Action: Save invoice** | Saves an invoice as PDF to the media folder (*Media → My media → nomos*); the newest unless you give a number |
+| **Action: Get invoice PDF** | Returns an invoice as PDF (base64) in the response, the newest unless you give a number. Administrators only; nothing is stored in Home Assistant |
 
 ### Devices
 

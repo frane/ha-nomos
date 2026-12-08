@@ -20,7 +20,7 @@ submit_meter_reading:
     message:
       selector:
         text:
-download_invoice:
+get_invoice_pdf:
   fields:
     config_entry_id:
       required: true

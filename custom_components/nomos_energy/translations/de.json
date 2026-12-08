@@ -256,9 +256,9 @@
         }
       }
     },
-    "download_invoice": {
-      "name": "Rechnung speichern",
-      "description": "Speichert eine Rechnung als PDF im Medienordner (Medien → Meine Medien → nomos).",
+    "get_invoice_pdf": {
+      "name": "Rechnung als PDF abrufen",
+      "description": "Liefert eine Rechnung als PDF (Base64) in der Antwort. Nur für Administratoren.",
       "fields": {
         "config_entry_id": {
           "name": "Vertrag",

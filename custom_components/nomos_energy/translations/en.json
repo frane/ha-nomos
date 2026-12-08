@@ -256,9 +256,9 @@
         }
       }
     },
-    "download_invoice": {
-      "name": "Save invoice",
-      "description": "Saves an invoice as PDF to the media folder (Media → My media → nomos).",
+    "get_invoice_pdf": {
+      "name": "Get invoice PDF",
+      "description": "Returns an invoice as PDF (base64) in the response. Administrators only.",
       "fields": {
         "config_entry_id": {
           "name": "Contract",

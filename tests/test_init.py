@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import UTC, date, datetime
 
 import pytest
@@ -9,8 +10,9 @@ from homeassistant import config_entries
 from homeassistant.components.recorder.statistics import get_last_statistics
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_CLIENT_ID, CONF_CLIENT_SECRET
+from homeassistant.core import Context
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
@@ -219,21 +221,30 @@ async def test_devices_hidden_from_the_key(hass, nomos, entry):
 
 
 @pytest.mark.freeze_time(NOW)
-async def test_download_invoice(hass, nomos, entry, tmp_path):
+async def test_get_invoice_pdf(hass, nomos, entry, tmp_path, hass_read_only_user):
     hass.config.media_dirs = {"local": str(tmp_path)}
     await _setup(hass, entry)
     result = await hass.services.async_call(
-        DOMAIN, "download_invoice", {"config_entry_id": entry.entry_id}, blocking=True, return_response=True)
+        DOMAIN, "get_invoice_pdf", {"config_entry_id": entry.entry_id}, blocking=True, return_response=True)
     assert result["invoice_number"] == "A-002"
-    assert (tmp_path / "nomos" / "A-002.pdf").read_bytes() == b"%PDF-1.7 inv_2.pdf"
+    assert result["filename"] == "A-002.pdf"
+    assert result["content_type"] == "application/pdf"
+    assert base64.b64decode(result["content"]) == b"%PDF-1.7 inv_2.pdf"
     result = await hass.services.async_call(
-        DOMAIN, "download_invoice", {"config_entry_id": entry.entry_id, "invoice_number": "A-001"},
+        DOMAIN, "get_invoice_pdf", {"config_entry_id": entry.entry_id, "invoice_number": "A-001"},
         blocking=True, return_response=True)
-    assert (tmp_path / "nomos" / "A-001.pdf").exists()
+    assert result["invoice_number"] == "A-001"
+    # Nothing lands in the media folder.
+    assert not any(tmp_path.iterdir())
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
-            DOMAIN, "download_invoice", {"config_entry_id": entry.entry_id, "invoice_number": "X"},
+            DOMAIN, "get_invoice_pdf", {"config_entry_id": entry.entry_id, "invoice_number": "X"},
             blocking=True, return_response=True)
+    # Only administrators may fetch invoices.
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN, "get_invoice_pdf", {"config_entry_id": entry.entry_id}, blocking=True, return_response=True,
+            context=Context(user_id=hass_read_only_user.id))
 
 
 async def test_price_follows_the_clock(hass, nomos, entry, freezer):

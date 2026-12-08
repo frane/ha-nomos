@@ -36,7 +36,7 @@ Alle Preise sind das, was du tatsächlich pro kWh zahlst, in EUR inkl. MwSt., f�
 | **Statistik … invoiced / … invoiced consumption** | Jede Rechnung zum Beginn ihres Abrechnungszeitraums, für Diagramme pro Monat |
 | **Aktion: Zählerstand melden** | Zählerstand übermitteln, z. B. bei einem analogen Zähler |
 | **Aktionen: Preise / Verbrauch und Kosten / Rechnungen / Zählerstände abrufen** | Liefern die Daten selbst, für Skripte, Automationen oder *Entwicklerwerkzeuge → Aktionen*: Preise beliebiger Tage, Verbrauch und Kosten pro Stunde, Tag, Woche oder Monat, alle Rechnungen, alle Zählerstände |
-| **Aktion: Rechnung speichern** | Speichert eine Rechnung als PDF im Medienordner (*Medien → Meine Medien → nomos*); die neueste, wenn du keine Nummer angibst |
+| **Aktion: Rechnung als PDF abrufen** | Liefert eine Rechnung als PDF (Base64) in der Antwort, die neueste, wenn du keine Nummer angibst. Nur für Administratoren, in Home Assistant wird nichts gespeichert |
 
 ### Geräte
 
